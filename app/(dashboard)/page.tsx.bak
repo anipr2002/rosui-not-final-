@@ -1,0 +1,912 @@
+// "use client";
+
+// import { useEffect, useState, useCallback } from "react";
+// import { connectionManager } from "@/lib/connections/ConnectionManager";
+// import { orchestrator } from "@/lib/workers/orchestrator";
+// import { useConnectionStore } from "@/lib/stores/connectionStore";
+// import { useMessageStore } from "@/lib/stores/messageStore";
+// import { deduplicator } from "@/lib/deduplication/MessageDeduplicator";
+// import { cacheManager } from "@/lib/cache/CacheManager";
+// import type { ProcessedMessage } from "@/lib/types";
+
+// const CONNECTION_NAME = "primary";
+// const ROSBRIDGE_URL = "ws://localhost:9000";
+
+// let messageIdCounter = 0;
+
+// // Type for extracted field info
+// interface FieldInfo {
+//   name: string;
+//   type: string;
+//   value: unknown;
+//   isArray: boolean;
+//   children?: FieldInfo[];
+// }
+
+// // Extract field type from value
+// function getFieldType(value: unknown): string {
+//   if (value === null || value === undefined) return "null";
+//   if (typeof value === "boolean") return "bool";
+//   if (typeof value === "number") {
+//     return Number.isInteger(value) ? "int32" : "float64";
+//   }
+//   if (typeof value === "string") return "string";
+//   if (Array.isArray(value)) {
+//     if (value.length === 0) return "[]";
+//     const innerType = getFieldType(value[0]);
+//     return `${innerType}[]`;
+//   }
+//   if (typeof value === "object") {
+//     // Check for ROS time type
+//     if ("sec" in value && "nanosec" in value) return "time";
+//     if ("secs" in value && "nsecs" in value) return "time";
+//     return "object";
+//   }
+//   return typeof value;
+// }
+
+// // Extract fields from a message object
+// function extractFields(obj: unknown, prefix = ""): FieldInfo[] {
+//   if (obj === null || obj === undefined || typeof obj !== "object") {
+//     return [];
+//   }
+
+//   const fields: FieldInfo[] = [];
+
+//   for (const [key, value] of Object.entries(obj as Record<string, unknown>)) {
+//     const fieldName = prefix ? `${prefix}.${key}` : `.${key}`;
+//     const isArray = Array.isArray(value);
+//     const type = getFieldType(value);
+
+//     const field: FieldInfo = {
+//       name: fieldName,
+//       type,
+//       value,
+//       isArray,
+//     };
+
+//     // For objects and arrays of objects, extract children
+//     if (typeof value === "object" && value !== null && !isArray) {
+//       // Skip time objects
+//       if (
+//         !("sec" in value && "nanosec" in value) &&
+//         !("secs" in value && "nsecs" in value)
+//       ) {
+//         field.children = extractFields(value, fieldName);
+//       }
+//     } else if (isArray && value.length > 0 && typeof value[0] === "object") {
+//       // For arrays of objects, show structure from first element
+//       field.children = extractFields(value[0], `${fieldName}[:]`);
+//     }
+
+//     fields.push(field);
+//   }
+
+//   return fields;
+// }
+
+// // Component to render a field row
+// function FieldRow({
+//   field,
+//   level = 0,
+//   expanded,
+//   onToggle,
+// }: {
+//   field: FieldInfo;
+//   level?: number;
+//   expanded: Set<string>;
+//   onToggle: (fieldName: string) => void;
+// }) {
+//   const hasChildren = field.children && field.children.length > 0;
+//   const isExpanded = expanded.has(field.name);
+//   const indent = level * 16;
+
+//   return (
+//     <>
+//       <div
+//         style={{
+//           display: "flex",
+//           alignItems: "center",
+//           padding: "4px 8px",
+//           paddingLeft: `${8 + indent}px`,
+//           borderBottom: "1px solid #1f1f1f",
+//           cursor: hasChildren ? "pointer" : "default",
+//           backgroundColor: level === 0 ? "#1a1a1a" : "transparent",
+//         }}
+//         onClick={() => hasChildren && onToggle(field.name)}
+//       >
+//         {/* Expand/Collapse indicator */}
+//         <span
+//           style={{
+//             width: "16px",
+//             fontSize: "10px",
+//             color: "#737373",
+//             marginRight: "4px",
+//           }}
+//         >
+//           {hasChildren ? (isExpanded ? "▼" : "▶") : ""}
+//         </span>
+
+//         {/* Field name */}
+//         <span
+//           style={{
+//             fontFamily: "monospace",
+//             fontSize: "12px",
+//             color: "#a3a3a3",
+//             marginRight: "8px",
+//           }}
+//         >
+//           {field.name.split(".").pop()}
+//         </span>
+
+//         {/* Field type */}
+//         <span
+//           style={{
+//             fontFamily: "monospace",
+//             fontSize: "11px",
+//             color: "#525252",
+//           }}
+//         >
+//           {field.type}
+//         </span>
+//       </div>
+
+//       {/* Render children if expanded */}
+//       {hasChildren &&
+//         isExpanded &&
+//         field.children!.map((child) => (
+//           <FieldRow
+//             key={child.name}
+//             field={child}
+//             level={level + 1}
+//             expanded={expanded}
+//             onToggle={onToggle}
+//           />
+//         ))}
+//     </>
+//   );
+// }
+
+// // Component to render topic fields
+// function TopicFieldsDisplay({
+//   topicName,
+//   topicType,
+//   message,
+//   isExpanded,
+//   onToggle,
+// }: {
+//   topicName: string;
+//   topicType: string;
+//   message: unknown;
+//   isExpanded: boolean;
+//   onToggle: () => void;
+// }) {
+//   const [fieldExpanded, setFieldExpanded] = useState<Set<string>>(new Set());
+//   const fields = message ? extractFields(message) : [];
+
+//   const toggleField = (fieldName: string) => {
+//     setFieldExpanded((prev) => {
+//       const next = new Set(prev);
+//       if (next.has(fieldName)) {
+//         next.delete(fieldName);
+//       } else {
+//         next.add(fieldName);
+//       }
+//       return next;
+//     });
+//   };
+
+//   return (
+//     <div
+//       style={{
+//         borderBottom: "1px solid #262626",
+//         backgroundColor: "#171717",
+//       }}
+//     >
+//       {/* Topic header */}
+//       <div
+//         style={{
+//           display: "flex",
+//           alignItems: "center",
+//           padding: "8px 12px",
+//           cursor: "pointer",
+//           backgroundColor: "#1f1f1f",
+//         }}
+//         onClick={onToggle}
+//       >
+//         <span
+//           style={{
+//             width: "16px",
+//             fontSize: "10px",
+//             color: "#737373",
+//             marginRight: "8px",
+//           }}
+//         >
+//           {isExpanded ? "▼" : "▶"}
+//         </span>
+//         <div style={{ flex: 1 }}>
+//           <div
+//             style={{
+//               fontFamily: "monospace",
+//               fontSize: "13px",
+//               color: "#e5e5e5",
+//             }}
+//           >
+//             {topicName}
+//           </div>
+//           <div
+//             style={{
+//               fontFamily: "monospace",
+//               fontSize: "11px",
+//               color: "#525252",
+//             }}
+//           >
+//             {topicType}
+//           </div>
+//         </div>
+//       </div>
+
+//       {/* Fields list */}
+//       {isExpanded && fields.length > 0 && (
+//         <div style={{ backgroundColor: "#141414" }}>
+//           {fields.map((field) => (
+//             <FieldRow
+//               key={field.name}
+//               field={field}
+//               expanded={fieldExpanded}
+//               onToggle={toggleField}
+//             />
+//           ))}
+//         </div>
+//       )}
+
+//       {isExpanded && fields.length === 0 && (
+//         <div
+//           style={{
+//             padding: "12px",
+//             fontSize: "11px",
+//             color: "#525252",
+//             textAlign: "center",
+//           }}
+//         >
+//           Waiting for message...
+//         </div>
+//       )}
+//     </div>
+//   );
+// }
+
+// export default function DashboardPage() {
+//   // Connection store
+//   const {
+//     connectionState,
+//     setConnected,
+//     setDisconnected,
+//     setTopics,
+//     availableTopics,
+//   } = useConnectionStore();
+
+//   // Message store
+//   const {
+//     subscribedTopics,
+//     addMessage,
+//     subscribe,
+//     unsubscribe,
+//     totalMessageCount,
+//   } = useMessageStore();
+
+//   // Local state
+//   const [isConnecting, setIsConnecting] = useState(false);
+//   const [connectionError, setConnectionError] = useState<string | null>(null);
+//   const [selectedTopic, setSelectedTopic] = useState<string | null>(null);
+//   const [activeSubscriptions, setActiveSubscriptions] = useState<
+//     Map<string, () => void>
+//   >(new Map());
+//   const [expandedTopics, setExpandedTopics] = useState<Set<string>>(new Set());
+//   const [queueStats, setQueueStats] = useState({
+//     high: 0,
+//     medium: 0,
+//     low: 0,
+//     total: 0,
+//   });
+//   const [dedupStats, setDedupStats] = useState({
+//     duplicateRate: 0,
+//     duplicateCount: 0,
+//     totalCount: 0,
+//   });
+//   const [isRefreshingTopics, setIsRefreshingTopics] = useState(false);
+
+//   // Toggle topic expansion
+//   const toggleTopicExpansion = (topicName: string) => {
+//     setExpandedTopics((prev) => {
+//       const next = new Set(prev);
+//       if (next.has(topicName)) {
+//         next.delete(topicName);
+//       } else {
+//         next.add(topicName);
+//       }
+//       return next;
+//     });
+//   };
+
+//   // Initialize workers on mount
+//   useEffect(() => {
+//     orchestrator.initialize(2).catch(console.error);
+
+//     // Update queue stats periodically
+//     const interval = setInterval(() => {
+//       setQueueStats(orchestrator.getQueueStats());
+//       setDedupStats(deduplicator.getStats());
+//     }, 500);
+
+//     return () => clearInterval(interval);
+//   }, []);
+
+//   // Refresh topics list (optimized - only updates state if topics changed)
+//   const refreshTopics = useCallback(async () => {
+//     if (!connectionState.isConnected) return;
+
+//     setIsRefreshingTopics(true);
+//     try {
+//       const result = await connectionManager.getTopics(CONNECTION_NAME);
+//       const topics = result.topics.map((name, i) => ({
+//         name,
+//         type: result.types[i],
+//       }));
+//       // setTopics now has built-in deduplication - won't trigger re-render if unchanged
+//       setTopics(topics);
+//     } catch (error) {
+//       console.error("Failed to refresh topics:", error);
+//     } finally {
+//       setIsRefreshingTopics(false);
+//     }
+//   }, [connectionState.isConnected, setTopics]);
+
+//   // Connect to ROS
+//   const handleConnect = useCallback(async () => {
+//     setIsConnecting(true);
+//     setConnectionError(null);
+
+//     try {
+//       await connectionManager.connect({
+//         name: CONNECTION_NAME,
+//         type: "rosbridge",
+//         url: ROSBRIDGE_URL,
+//         priority: 1,
+//         reconnectInterval: 3000,
+//         maxReconnectAttempts: 5,
+//       });
+
+//       setConnected("rosbridge");
+
+//       // Fetch available topics
+//       const result = await connectionManager.getTopics(CONNECTION_NAME);
+//       const topics = result.topics.map((name, i) => ({
+//         name,
+//         type: result.types[i],
+//       }));
+//       setTopics(topics);
+//     } catch (error) {
+//       setConnectionError(
+//         error instanceof Error ? error.message : "Connection failed"
+//       );
+//       setDisconnected();
+//     } finally {
+//       setIsConnecting(false);
+//     }
+//   }, [setConnected, setDisconnected, setTopics]);
+
+//   // Auto-refresh topics every 5 seconds when connected (efficient - deduped at store level)
+//   useEffect(() => {
+//     if (!connectionState.isConnected) return;
+
+//     const interval = setInterval(() => {
+//       refreshTopics();
+//     }, 5000); // 5 seconds - reasonable interval for topic discovery
+
+//     return () => clearInterval(interval);
+//   }, [connectionState.isConnected, refreshTopics]);
+
+//   // Disconnect from ROS
+//   const handleDisconnect = useCallback(() => {
+//     // Unsubscribe from all topics
+//     activeSubscriptions.forEach((unsub) => unsub());
+//     setActiveSubscriptions(new Map());
+//     setExpandedTopics(new Set());
+
+//     connectionManager.disconnect(CONNECTION_NAME);
+//     setDisconnected();
+//   }, [activeSubscriptions, setDisconnected]);
+
+//   // Subscribe to a topic
+//   const handleSubscribe = useCallback(
+//     async (topicName: string, topicType: string) => {
+//       if (activeSubscriptions.has(topicName)) return;
+
+//       // Register for deduplication
+//       deduplicator.registerTopic({
+//         topicName,
+//         tolerance: 0.0001,
+//       });
+
+//       subscribe(topicName, topicType);
+
+//       const unsub = connectionManager.subscribeToTopic(
+//         CONNECTION_NAME,
+//         topicName,
+//         topicType,
+//         async (rawMessage) => {
+//           // Check for duplicates
+//           if (deduplicator.isDuplicate(topicName, rawMessage)) {
+//             return;
+//           }
+
+//           // Process through worker
+//           const processed = await orchestrator.processMessage({
+//             id: `msg-${++messageIdCounter}`,
+//             topic: topicName,
+//             data: rawMessage,
+//             timestamp: Date.now(),
+//           });
+
+//           // Cache latest
+//           cacheManager.set(`${topicName}:latest`, processed, 1000);
+
+//           // Update store
+//           addMessage(processed);
+//         },
+//         { throttleRate: 100 }
+//       );
+
+//       setActiveSubscriptions((prev) => new Map(prev).set(topicName, unsub));
+//       setExpandedTopics((prev) => new Set(prev).add(topicName));
+//       setSelectedTopic(topicName);
+//     },
+//     [activeSubscriptions, subscribe, addMessage]
+//   );
+
+//   // Unsubscribe from a topic
+//   const handleUnsubscribe = useCallback(
+//     (topicName: string) => {
+//       const unsub = activeSubscriptions.get(topicName);
+//       if (unsub) {
+//         unsub();
+//         setActiveSubscriptions((prev) => {
+//           const next = new Map(prev);
+//           next.delete(topicName);
+//           return next;
+//         });
+//       }
+//       unsubscribe(topicName);
+//       deduplicator.unregisterTopic(topicName);
+//       setExpandedTopics((prev) => {
+//         const next = new Set(prev);
+//         next.delete(topicName);
+//         return next;
+//       });
+
+//       if (selectedTopic === topicName) {
+//         setSelectedTopic(null);
+//       }
+//     },
+//     [activeSubscriptions, unsubscribe, selectedTopic]
+//   );
+
+//   // Get messages for display
+//   const selectedTopicInfo = selectedTopic
+//     ? subscribedTopics.get(selectedTopic)
+//     : null;
+
+//   return (
+//     <div
+//       style={{
+//         minHeight: "100vh",
+//         backgroundColor: "#0a0a0a",
+//         color: "#e5e5e5",
+//         fontFamily: "system-ui, -apple-system, sans-serif",
+//         padding: "24px",
+//       }}
+//     >
+//       {/* Header */}
+//       <div
+//         style={{
+//           display: "flex",
+//           justifyContent: "space-between",
+//           alignItems: "center",
+//           marginBottom: "24px",
+//           paddingBottom: "16px",
+//           borderBottom: "1px solid #262626",
+//         }}
+//       >
+//         <div>
+//           <h1 style={{ fontSize: "24px", fontWeight: 600, margin: 0 }}>
+//             Foxglove Prototype
+//           </h1>
+//           <p
+//             style={{ color: "#737373", margin: "4px 0 0 0", fontSize: "14px" }}
+//           >
+//             Web Workers • Comlink • Priority Queue • Deduplication
+//           </p>
+//         </div>
+
+//         <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
+//           <div
+//             style={{
+//               display: "flex",
+//               alignItems: "center",
+//               gap: "8px",
+//               padding: "8px 12px",
+//               backgroundColor: connectionState.isConnected
+//                 ? "#052e16"
+//                 : "#1c1917",
+//               borderRadius: "6px",
+//               border: `1px solid ${
+//                 connectionState.isConnected ? "#166534" : "#292524"
+//               }`,
+//             }}
+//           >
+//             <div
+//               style={{
+//                 width: "8px",
+//                 height: "8px",
+//                 borderRadius: "50%",
+//                 backgroundColor: connectionState.isConnected
+//                   ? "#22c55e"
+//                   : "#737373",
+//               }}
+//             />
+//             <span style={{ fontSize: "14px" }}>
+//               {connectionState.isConnected
+//                 ? `Connected (${connectionState.activeBridgeType})`
+//                 : "Disconnected"}
+//             </span>
+//           </div>
+
+//           {!connectionState.isConnected ? (
+//             <button
+//               onClick={handleConnect}
+//               disabled={isConnecting}
+//               style={{
+//                 padding: "8px 16px",
+//                 backgroundColor: "#2563eb",
+//                 color: "white",
+//                 border: "none",
+//                 borderRadius: "6px",
+//                 cursor: isConnecting ? "not-allowed" : "pointer",
+//                 opacity: isConnecting ? 0.7 : 1,
+//                 fontSize: "14px",
+//                 fontWeight: 500,
+//               }}
+//             >
+//               {isConnecting ? "Connecting..." : "Connect"}
+//             </button>
+//           ) : (
+//             <button
+//               onClick={handleDisconnect}
+//               style={{
+//                 padding: "8px 16px",
+//                 backgroundColor: "#dc2626",
+//                 color: "white",
+//                 border: "none",
+//                 borderRadius: "6px",
+//                 cursor: "pointer",
+//                 fontSize: "14px",
+//                 fontWeight: 500,
+//               }}
+//             >
+//               Disconnect
+//             </button>
+//           )}
+//         </div>
+//       </div>
+
+//       {connectionError && (
+//         <div
+//           style={{
+//             padding: "12px 16px",
+//             backgroundColor: "#450a0a",
+//             border: "1px solid #991b1b",
+//             borderRadius: "6px",
+//             marginBottom: "24px",
+//             color: "#fca5a5",
+//           }}
+//         >
+//           {connectionError}
+//         </div>
+//       )}
+
+//       {/* Stats Row */}
+//       <div
+//         style={{
+//           display: "grid",
+//           gridTemplateColumns: "repeat(4, 1fr)",
+//           gap: "16px",
+//           marginBottom: "24px",
+//         }}
+//       >
+//         <StatCard label="Total Messages" value={totalMessageCount.toString()} />
+//         <StatCard
+//           label="Queue (H/M/L)"
+//           value={`${queueStats.high}/${queueStats.medium}/${queueStats.low}`}
+//         />
+//         <StatCard
+//           label="Duplicates Filtered"
+//           value={`${dedupStats.duplicateCount} (${(
+//             dedupStats.duplicateRate * 100
+//           ).toFixed(1)}%)`}
+//         />
+//         <StatCard
+//           label="Active Subscriptions"
+//           value={activeSubscriptions.size.toString()}
+//         />
+//       </div>
+
+//       {/* Main Content */}
+//       <div
+//         style={{
+//           display: "grid",
+//           gridTemplateColumns: "400px 1fr",
+//           gap: "24px",
+//         }}
+//       >
+//         {/* Topics List with Fields */}
+//         <div
+//           style={{
+//             backgroundColor: "#171717",
+//             borderRadius: "8px",
+//             border: "1px solid #262626",
+//             overflow: "hidden",
+//           }}
+//         >
+//           <div
+//             style={{
+//               padding: "12px 16px",
+//               borderBottom: "1px solid #262626",
+//               fontWeight: 500,
+//               display: "flex",
+//               justifyContent: "space-between",
+//               alignItems: "center",
+//             }}
+//           >
+//             <span>Topics ({availableTopics.length})</span>
+//             <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+//               <span style={{ fontSize: "11px", color: "#737373" }}>
+//                 {activeSubscriptions.size} subscribed
+//               </span>
+//               {connectionState.isConnected && (
+//                 <button
+//                   onClick={refreshTopics}
+//                   disabled={isRefreshingTopics}
+//                   title="Refresh topics"
+//                   style={{
+//                     padding: "4px 8px",
+//                     fontSize: "11px",
+//                     backgroundColor: "#262626",
+//                     color: isRefreshingTopics ? "#525252" : "#a3a3a3",
+//                     border: "1px solid #3f3f46",
+//                     borderRadius: "4px",
+//                     cursor: isRefreshingTopics ? "not-allowed" : "pointer",
+//                     display: "flex",
+//                     alignItems: "center",
+//                     gap: "4px",
+//                     opacity: isRefreshingTopics ? 0.7 : 1,
+//                   }}
+//                 >
+//                   <span
+//                     style={{
+//                       display: "inline-block",
+//                       animation: isRefreshingTopics
+//                         ? "spin 1s linear infinite"
+//                         : "none",
+//                     }}
+//                   >
+//                     ↻
+//                   </span>
+//                   {isRefreshingTopics ? "..." : "Refresh"}
+//                 </button>
+//               )}
+//             </div>
+//           </div>
+//           <div
+//             style={{
+//               maxHeight: "600px",
+//               overflowY: "auto",
+//             }}
+//           >
+//             {availableTopics.length === 0 ? (
+//               <div
+//                 style={{
+//                   padding: "16px",
+//                   color: "#737373",
+//                   textAlign: "center",
+//                 }}
+//               >
+//                 {connectionState.isConnected
+//                   ? "No topics found"
+//                   : "Connect to see topics"}
+//               </div>
+//             ) : (
+//               availableTopics.map((topic) => {
+//                 const isSubscribed = activeSubscriptions.has(topic.name);
+//                 const topicInfo = subscribedTopics.get(topic.name);
+//                 const lastMessage = topicInfo?.lastMessage?.data;
+
+//                 if (isSubscribed) {
+//                   // Show topic with field expansion (Foxglove-style)
+//                   return (
+//                     <div key={topic.name}>
+//                       <TopicFieldsDisplay
+//                         topicName={topic.name}
+//                         topicType={topic.type}
+//                         message={lastMessage}
+//                         isExpanded={expandedTopics.has(topic.name)}
+//                         onToggle={() => toggleTopicExpansion(topic.name)}
+//                       />
+//                       {/* Subscribe button overlay */}
+//                       <div
+//                         style={{
+//                           display: "flex",
+//                           justifyContent: "flex-end",
+//                           padding: "4px 8px",
+//                           backgroundColor: "#1a1a1a",
+//                           borderBottom: "1px solid #262626",
+//                         }}
+//                       >
+//                         <button
+//                           onClick={(e) => {
+//                             e.stopPropagation();
+//                             handleUnsubscribe(topic.name);
+//                           }}
+//                           style={{
+//                             padding: "2px 8px",
+//                             fontSize: "10px",
+//                             backgroundColor: "#dc2626",
+//                             color: "white",
+//                             border: "none",
+//                             borderRadius: "4px",
+//                             cursor: "pointer",
+//                           }}
+//                         >
+//                           Unsubscribe
+//                         </button>
+//                       </div>
+//                     </div>
+//                   );
+//                 }
+
+//                 // Non-subscribed topic - simple display
+//                 return (
+//                   <div
+//                     key={topic.name}
+//                     style={{
+//                       padding: "8px 12px",
+//                       borderBottom: "1px solid #262626",
+//                       display: "flex",
+//                       justifyContent: "space-between",
+//                       alignItems: "center",
+//                     }}
+//                   >
+//                     <div>
+//                       <div
+//                         style={{
+//                           fontFamily: "monospace",
+//                           fontSize: "12px",
+//                           color: "#737373",
+//                         }}
+//                       >
+//                         {topic.name}
+//                       </div>
+//                       <div
+//                         style={{
+//                           fontFamily: "monospace",
+//                           fontSize: "10px",
+//                           color: "#525252",
+//                         }}
+//                       >
+//                         {topic.type}
+//                       </div>
+//                     </div>
+//                     <button
+//                       onClick={() => handleSubscribe(topic.name, topic.type)}
+//                       style={{
+//                         padding: "4px 8px",
+//                         fontSize: "10px",
+//                         backgroundColor: "#166534",
+//                         color: "white",
+//                         border: "none",
+//                         borderRadius: "4px",
+//                         cursor: "pointer",
+//                       }}
+//                     >
+//                       Subscribe
+//                     </button>
+//                   </div>
+//                 );
+//               })
+//             )}
+//           </div>
+//         </div>
+
+//         {/* Message Display */}
+//         <div
+//           style={{
+//             backgroundColor: "#171717",
+//             borderRadius: "8px",
+//             border: "1px solid #262626",
+//             overflow: "hidden",
+//           }}
+//         >
+//           <div
+//             style={{
+//               padding: "12px 16px",
+//               borderBottom: "1px solid #262626",
+//               fontWeight: 500,
+//               display: "flex",
+//               justifyContent: "space-between",
+//               alignItems: "center",
+//             }}
+//           >
+//             <span>
+//               {selectedTopic
+//                 ? `Raw Data: ${selectedTopic}`
+//                 : "Select a subscribed topic"}
+//             </span>
+//             {selectedTopicInfo?.lastMessage && (
+//               <span style={{ fontSize: "12px", color: "#737373" }}>
+//                 Priority: {selectedTopicInfo.lastMessage.priority} | Processing:{" "}
+//                 {selectedTopicInfo.lastMessage.processingTime.toFixed(2)}ms
+//               </span>
+//             )}
+//           </div>
+//           <div
+//             style={{
+//               padding: "16px",
+//               maxHeight: "600px",
+//               overflowY: "auto",
+//             }}
+//           >
+//             {selectedTopicInfo?.lastMessage ? (
+//               <pre
+//                 style={{
+//                   margin: 0,
+//                   fontSize: "12px",
+//                   fontFamily: "monospace",
+//                   whiteSpace: "pre-wrap",
+//                   wordBreak: "break-all",
+//                   color: "#a3a3a3",
+//                 }}
+//               >
+//                 {JSON.stringify(selectedTopicInfo.lastMessage.data, null, 2)}
+//               </pre>
+//             ) : (
+//               <div style={{ color: "#737373", textAlign: "center" }}>
+//                 {selectedTopic
+//                   ? "Waiting for messages..."
+//                   : "Subscribe to a topic to see messages"}
+//               </div>
+//             )}
+//           </div>
+//         </div>
+//       </div>
+//     </div>
+//   );
+// }
+
+// // Simple stat card component
+// function StatCard({ label, value }: { label: string; value: string }) {
+//   return (
+//     <div
+//       style={{
+//         backgroundColor: "#171717",
+//         borderRadius: "8px",
+//         border: "1px solid #262626",
+//         padding: "16px",
+//       }}
+//     >
+//       <div style={{ fontSize: "12px", color: "#737373", marginBottom: "4px" }}>
+//         {label}
+//       </div>
+//       <div style={{ fontSize: "20px", fontWeight: 600 }}>{value}</div>
+//     </div>
+//   );
+// }

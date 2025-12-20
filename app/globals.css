@@ -1,26 +1,367 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+
+  /* Ceramic colors for Tailwind theme() function */
+  --color-ceramic-white: #fff;
+  --color-ceramic-black: #000;
+  --color-ceramic-gray-50: #fafafb;
+  --color-ceramic-gray-100: #f6f6f7;
+  --color-ceramic-gray-200: #ececee;
+  --color-ceramic-gray-300: #dbdbe0;
+  --color-ceramic-gray-400: #c7c7cf;
+  --color-ceramic-gray-500: #adadb7;
+  --color-ceramic-gray-600: #90909d;
+  --color-ceramic-gray-700: #767684;
+  --color-ceramic-gray-800: #5f5f6f;
+  --color-ceramic-gray-900: #4c4c5c;
+  --color-ceramic-gray-1000: #3d3d4a;
+  --color-ceramic-gray-1100: #33333e;
+  --color-ceramic-gray-1200: #2b2b34;
+  --color-ceramic-gray-1300: #232328;
+  --color-ceramic-gray-1400: #1b1b1f;
+  --color-ceramic-gray-1500: #111113;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  --radius: 0.625rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.147 0.004 49.25);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.147 0.004 49.25);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.147 0.004 49.25);
+  --primary: oklch(0.216 0.006 56.043);
+  --primary-foreground: oklch(0.985 0.001 106.423);
+  --secondary: oklch(0.97 0.001 106.424);
+  --secondary-foreground: oklch(0.216 0.006 56.043);
+  --muted: oklch(0.97 0.001 106.424);
+  --muted-foreground: oklch(0.553 0.013 58.071);
+  --accent: oklch(0.97 0.001 106.424);
+  --accent-foreground: oklch(0.216 0.006 56.043);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.923 0.003 48.717);
+  --input: oklch(0.923 0.003 48.717);
+  --ring: oklch(0.709 0.01 56.259);
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --sidebar: #fafafb;
+  --sidebar-foreground: oklch(0.147 0.004 49.25);
+  --sidebar-primary: oklch(0.216 0.006 56.043);
+  --sidebar-primary-foreground: #fafafb;
+  --sidebar-accent: #f5f5f4;
+  --sidebar-accent-foreground: oklch(0.216 0.006 56.043);
+  --sidebar-border: oklch(0.923 0.003 48.717);
+  --sidebar-ring: oklch(0.709 0.01 56.259);
+
+  --color-ceramic-gray-700: #767684;
+  --color-ceramic-gray-1200: #2b2b34;
+  --color-ceramic-primary: #2b2b34;
+  --color-ceramic-black: #000;
+  --color-ceramic-white: #fff;
+  --color-ceramic-gray-50: #fafafb;
+  --color-ceramic-gray-1100: #232329;
+  --color-ceramic-focus: #0066ff;
+  --color-ceramic-red-700: #e02e2e;
+  --color-ceramic-red-600: #cc2929;
+  --color-ceramic-gray-50: #fafafb;
+  --color-ceramic-gray-100: #f6f6f7;
+  --color-ceramic-gray-200: #ececee;
+  --color-ceramic-gray-300: #dbdbe0;
+  --color-ceramic-gray-400: #c7c7cf;
+  --color-ceramic-gray-500: #adadb7;
+  --color-ceramic-gray-600: #90909d;
+  --color-ceramic-gray-700: #767684;
+  --color-ceramic-gray-800: #5f5f6f;
+  --color-ceramic-gray-900: #4c4c5c;
+  --color-ceramic-gray-1000: #3d3d4a;
+  --color-ceramic-gray-1100: #33333e;
+  --color-ceramic-gray-1200: #2b2b34;
+  --color-ceramic-gray-1300: #232328;
+  --color-ceramic-gray-1400: #1b1b1f;
+  --color-ceramic-gray-1500: #111113;
+  --color-ceramic-purple-50: #f5f3ff;
+  --color-ceramic-purple-100: #e3e0ff;
+  --color-ceramic-purple-200: #ccc8ff;
+  --color-ceramic-purple-300: #bab0ff;
+  --color-ceramic-purple-400: #a698ff;
+  --color-ceramic-purple-500: #9280ff;
+  --color-ceramic-purple-600: #846bff;
+  --color-ceramic-purple-700: #6c47ff;
+  --color-ceramic-purple-800: #5f15fe;
+  --color-ceramic-purple-900: #4d06d1;
+  --color-ceramic-purple-1000: #3707a6;
+  --color-ceramic-purple-1100: #27057c;
+  --color-ceramic-purple-1200: #1c045f;
+  --color-ceramic-purple-1300: #16034b;
+  --color-ceramic-green-50: #effdf1;
+  --color-ceramic-green-100: #aff9bf;
+  --color-ceramic-green-200: #65f088;
+  --color-ceramic-green-300: #49dc6e;
+  --color-ceramic-green-400: #31c854;
+  --color-ceramic-green-500: #1eb43c;
+  --color-ceramic-green-600: #199d34;
+  --color-ceramic-green-700: #15892b;
+  --color-ceramic-green-800: #107524;
+  --color-ceramic-green-900: #09661c;
+  --color-ceramic-green-1000: #0b5619;
+  --color-ceramic-green-1100: #0c4919;
+  --color-ceramic-green-1200: #0c3c18;
+  --color-ceramic-green-1300: #053211;
+  --color-ceramic-red-50: #fef8f8;
+  --color-ceramic-red-100: #fedddd;
+  --color-ceramic-red-200: #fec4c4;
+  --color-ceramic-red-300: #fca9a9;
+  --color-ceramic-red-400: #f98a8a;
+  --color-ceramic-red-500: #f86969;
+  --color-ceramic-red-600: #f73d3d;
+  --color-ceramic-red-700: #e02e2e;
+  --color-ceramic-red-800: #c22a2a;
+  --color-ceramic-red-900: #aa1b1b;
+  --color-ceramic-red-1000: #921414;
+  --color-ceramic-red-1100: #7a1313;
+  --color-ceramic-red-1200: #651414;
+  --color-ceramic-red-1300: #550e0e;
+  --color-ceramic-red-1400: #3d0101;
+  --color-ceramic-red-1500: #2d0101;
+  --color-ceramic-orange-50: #fff8f2;
+  --color-ceramic-orange-100: bisque;
+  --color-ceramic-orange-200: #fecc9f;
+  --color-ceramic-orange-300: #feb166;
+  --color-ceramic-orange-400: #fd9357;
+  --color-ceramic-orange-500: #fd7224;
+  --color-ceramic-orange-600: #e06213;
+  --color-ceramic-orange-700: #c3540f;
+  --color-ceramic-orange-800: #a8470c;
+  --color-ceramic-orange-900: #9d3405;
+  --color-ceramic-orange-1000: #8a2706;
+  --color-ceramic-orange-1100: #75220b;
+  --color-ceramic-orange-1200: #5f1e0c;
+  --color-ceramic-orange-1300: #50170a;
+  --color-ceramic-yellow-50: #fefbdc;
+  --color-ceramic-yellow-100: #f7ed55;
+  --color-ceramic-yellow-200: #e5d538;
+  --color-ceramic-yellow-300: #d7be35;
+  --color-ceramic-yellow-400: #c0aa18;
+  --color-ceramic-yellow-500: #bd9005;
+  --color-ceramic-yellow-600: #a47c04;
+  --color-ceramic-yellow-700: #8d6b03;
+  --color-ceramic-yellow-800: #775902;
+  --color-ceramic-yellow-900: #674401;
+  --color-ceramic-yellow-1000: #563202;
+  --color-ceramic-yellow-1100: #412303;
+  --color-ceramic-yellow-1200: #321904;
+  --color-ceramic-yellow-1300: #2a1203;
+  --color-ceramic-blue-50: #f6faff;
+  --color-ceramic-blue-100: #daeafe;
+  --color-ceramic-blue-200: #b4d5fe;
+  --color-ceramic-blue-300: #8dc2fd;
+  --color-ceramic-blue-400: #73acfa;
+  --color-ceramic-blue-500: #6694f8;
+  --color-ceramic-blue-600: #307ff6;
+  --color-ceramic-blue-700: #236dd7;
+  --color-ceramic-blue-800: #1c5bb6;
+  --color-ceramic-blue-900: #1744a6;
+  --color-ceramic-blue-1000: #0f318e;
+  --color-ceramic-blue-1100: #0e2369;
+  --color-ceramic-blue-1200: #0b1c49;
+  --color-ceramic-blue-1300: #0c1637;
+  --color-ceramic-white: #fff;
+  --color-ceramic-black: #000;
+  --clerk-color-primary: var(--ceramic-brand);
+  --clerk-color-foreground: var(--ceramic-primary);
+  --clerk-color-muted-foreground: var(--ceramic-secondary);
+  --clerk-color-success: var(--ceramic-positive);
+  --clerk-color-danger: var(--ceramic-negative);
+  --clerk-color-warning: var(--ceramic-warning);
+  --clerk-color-background: var(--ceramic-bg-main);
+  --clerk-color-neutral: var(--clerk-neutral);
+  --clerk-color-modal-backdrop: #0006;
+  --clerk-color-input: transparent;
+  --clerk-color-input-foreground: var(--ceramic-primary);
+  --clerk-font-weight-bold: 500;
+  --clerk-font-size-xs: .6875rem;
+  --clerk-font-size-sm: .75rem;
+  --clerk-font-size-md: .875rem;
+  --clerk-font-size-lg: 1rem;
+  --clerk-font-size-xl: 1.125rem;
+  --ceramic-primary: var(--color-ceramic-gray-1200);
+    --ceramic-secondary: var(--color-ceramic-gray-800);
+    --ceramic-dimmed: var(--color-ceramic-gray-500);
+    --ceramic-positive: var(--color-ceramic-green-700);
+    --ceramic-negative: var(--color-ceramic-red-700);
+    --ceramic-warning: var(--color-ceramic-orange-500);
+    --ceramic-brand: var(--color-ceramic-purple-700);
+    --ceramic-info: var(--color-ceramic-blue-700);
+    --ceramic-bg-main: var(--color-ceramic-white);
+    --ceramic-bg-menu: var(--color-ceramic-white);
+    --ceramic-bg-separator: var(--color-ceramic-gray-200);
+    --clerk-neutral: var(--color-ceramic-black);
+    --clerk-color-border: var(--color-ceramic-black);
+    --stripe-color-background: var(--color-ceramic-white);
+    --stripe-color-primary: var(--ceramic-primary);
+    --stripe-input-label: var(--ceramic-primary);
+    --stripe-input-shadow: #fff 0px 0px 0px 0px, #191c211f 0px 0px 0px 1px, #0000000f 0px 2px 2px -1px, #0000000a 0px 4px 4px -2px;
+    --stripe-input-hover-shadow: #fff 0px 0px 0px 0px, #191c2140 0px 0px 0px 1px, #0000000f 0px 2px 2px -1px, #0000000a 0px 4px 4px -2px;
+    --stripe-input-focus-shadow: #fff 0px 0px 0px 0px, #191c211f 0px 0px 0px 1px, #00000014 0px 0px 0px 3px, #00000014 0px 4px 4px -4px, #00000014 0px 4px 4px -2px;
+    --stripe-tab-background: var(--color-ceramic-gray-50);
+    --stripe-tab-color: var(--ceramic-primary);
+    --stripe-tab-selected-background: var(--color-ceramic-white);
+    --stripe-tab-shadow: #fff 0px 0px 0px 0px, #191c211f 0px 0px 0px 1px, #00000014 0px 0px 0px 3px, #00000014 0px 4px 4px -4px, #00000014 0px 4px 4px -2px;
+    --stripe-picker-item-shadow: #00000014 0px 0px 0px 3px, #00000014 0px 4px 4px -4px, #00000014 0px 4px 4px -2px;
+    --stripe-input-disabled-background: 
+ color-mix(in srgb, var(--color-ceramic-gray-300) 20%, transparent);
+    --stripe-input-disabled-color: 
+ color-mix(in srgb, var(--ceramic-primary) 20%, transparent);
+    --stripe-input-disabled-border: 
+ color-mix(in srgb, var(--color-ceramic-gray-300) 30%, transparent);
+    --stripe-block-shadow: 0px 0px 0px 0px #fff0, 0px 0px 0px 1px #0000001a, 0px 1px 2px 0px #0000000f, 0px 0px 2px 0px #0000000a;
+
+}
+
+.dark {
+  --background: #1b1b1f;
+  --foreground: oklch(0.985 0.001 106.423);
+  --card: #111113;
+  --card-foreground: oklch(0.985 0.001 106.423);
+  --popover: #111113;
+  --popover-foreground: oklch(0.985 0.001 106.423);
+  --primary: oklch(0.923 0.003 48.717);
+  --primary-foreground: oklch(0.216 0.006 56.043);
+  --secondary: #232328;
+  --secondary-foreground: oklch(0.985 0.001 106.423);
+  --muted: #232328;
+  --muted-foreground: oklch(0.709 0.01 56.259);
+  --accent: #232328;
+  --accent-foreground: oklch(0.985 0.001 106.423);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.553 0.013 58.071);
+  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.627 0.265 303.9);
+  --chart-5: oklch(0.645 0.246 16.439);
+  --sidebar: #111113;
+  --sidebar-foreground: oklch(0.985 0.001 106.423);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0.001 106.423);
+  --sidebar-accent: #1b1b1f;
+  --sidebar-accent-foreground: oklch(0.985 0.001 106.423);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.553 0.013 58.071);
+      --lightningcss-light: ;
+    --lightningcss-dark: initial;
+    color-scheme: dark;
+    --ceramic-primary: var(--color-ceramic-gray-100);
+    --ceramic-secondary: var(--color-ceramic-gray-500);
+    --ceramic-dimmed: var(--color-ceramic-gray-800);
+    --ceramic-positive: var(--color-ceramic-green-400);
+    --ceramic-negative: var(--color-ceramic-red-600);
+    --ceramic-warning: var(--color-ceramic-orange-500);
+    --ceramic-brand: var(--color-ceramic-purple-600);
+    --ceramic-info: var(--color-ceramic-blue-600);
+    --ceramic-bg-main: var(--color-ceramic-gray-1400);
+    --ceramic-bg-menu: var(--color-ceramic-gray-1100);
+    --ceramic-bg-separator: var(--color-ceramic-gray-1300);
+    --clerk-neutral: var(--color-ceramic-white);
+    --clerk-color-border: var(--color-ceramic-white);
+    --stripe-color-background: var(--color-ceramic-gray-1100);
+    --stripe-color-primary: var(--ceramic-primary);
+    --stripe-input-hover-border: var(--color-ceramic-gray-800);
+    --stripe-input-label: var(--ceramic-primary);
+    --stripe-tab-background: var(--color-ceramic-gray-1500);
+    --stripe-tab-color: var(--ceramic-primary);
+    --stripe-tab-selected-background: var(--color-ceramic-gray-1400);
+    --stripe-block-background: var(--color-ceramic-gray-1100);
+    --stripe-block-border: var(--color-ceramic-gray-1100);
+    --stripe-input-shadow: #fff 0px 0px 0px 0px, #191c211f 0px 0px 0px 1px, #0000000f 0px 2px 2px -1px, #0000000a 0px 4px 4px -2px;
+    --stripe-input-hover-shadow: #fff 0px 0px 0px 0px, #191c2140 0px 0px 0px 1px, #0000000f 0px 2px 2px -1px, #0000000a 0px 4px 4px -2px;
+    --stripe-input-focus-shadow: #fff 0px 0px 0px 0px, var(--color-ceramic-black) 0px 0px 0px 1px, #ffffff14 0px 0px 0px 4px, #00000014 0px 4px 4px -4px, #00000014 0px 4px 4px -2px;
+    --stripe-tab-shadow: #fff 0px 0px 0px 0px, #000 0px 0px 0px 1px, #ffffff14 0px 0px 0px 3px, #00000014 0px 4px 4px -4px, #00000014 0px 4px 4px -2px;
+    --stripe-picker-item-shadow: #0000000f 0px 0px 0px 3px, #0000000f 0px 4px 4px -4px, #0000000f 0px 4px 4px -2px;
+    --stripe-input-disabled-background: 
+ color-mix(in srgb, var(--color-ceramic-white) 8%, transparent);
+    --stripe-input-disabled-color: 
+ color-mix(in srgb, var(--ceramic-primary) 40%, transparent);
+    --stripe-input-disabled-border: 
+ color-mix(in srgb, var(--color-ceramic-white) 10%, transparent);
+    --stripe-block-shadow: 0px 0px 0px 0px #0000, 0px 0px 0px 1px #ffffff1a, 0px 1px 2px 0px #ffffff0f, 0px 0px 2px 0px #ffffff0a;
+
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
   }
-}
+  body {
+    @apply bg-background text-foreground;
+  }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+    .ceramic-icon-fill-gray\/16 {
+    --_ceramic-icon-fill: color-mix(in srgb, #767684 calc(0.16 * 100%), transparent);
+  }
+
+  .ceramic-icon-stroke-secondary {
+    --_ceramic-icon-stroke: #767684;
+  }
+
+  .dark .ceramic-icon-fill-gray\/24 {
+    --_ceramic-icon-fill: color-mix(in srgb, #767684 calc(0.24 * 100%), transparent);
+  }
+
+  .ceramic-icon-fill-white\/12 {
+    --_ceramic-icon-fill: color-mix(in srgb, #fff calc(0.12 * 100%), transparent);
+  }
+
+  .button-hover-active\:ceramic-icon-fill-white\/16:is(:hover, :active) {
+    --_ceramic-icon-fill: color-mix(in srgb, #fff calc(0.16 * 100%), transparent);
+  }
 }
