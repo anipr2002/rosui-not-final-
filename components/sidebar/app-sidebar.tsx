@@ -126,8 +126,8 @@ const sidebarData = {
           url: "/monitoring/logs",
         },
         {
-          title: "Lifecycles",
-          url: "/monitoring/lifecycles",
+          title: "Lifecycle",
+          url: "/monitoring/lifecycle",
         },
       ],
     },
