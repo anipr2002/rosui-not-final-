@@ -64,6 +64,7 @@ export class ConnectionManager {
     }
 
     // Try Rosbridge
+    // TODO: HANDLE RECONNECT BETTER AFTER DISCONNECT
     if (!connection) {
       try {
         connection = await this.connectRosbridge(config);
