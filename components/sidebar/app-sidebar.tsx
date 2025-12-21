@@ -69,7 +69,7 @@ const sidebarData = {
         },
         {
           title: "Map Viewer",
-          url: "/visualization/map-viewer",
+          url: "/visualization/map",
         },
         {
           title: "3D Vis",
