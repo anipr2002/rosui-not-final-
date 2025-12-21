@@ -469,6 +469,112 @@ export class ConnectionManager {
     });
   }
 
+  // Get list of ROS nodes
+  async getNodes(connectionName: string): Promise<string[]> {
+    const connection = this.connections.get(connectionName);
+    if (!connection) {
+      throw new Error(`Connection ${connectionName} not found`);
+    }
+
+    return new Promise((resolve, reject) => {
+      connection.getNodes(
+        (nodes: string[]) => resolve(nodes),
+        (error: string) => reject(new Error(error))
+      );
+    });
+  }
+
+  // Get system state (publishers and subscribers for all topics)
+  // This uses rosapi's /rosapi/nodes service internally via roslib
+  async getSystemState(connectionName: string): Promise<{
+    publishers: Array<{ topic: string; nodes: string[] }>;
+    subscribers: Array<{ topic: string; nodes: string[] }>;
+  }> {
+    const connection = this.connections.get(connectionName);
+    if (!connection) {
+      throw new Error(`Connection ${connectionName} not found`);
+    }
+
+    // Get topics and nodes, then build the system state
+    const [{ topics, types }, nodes] = await Promise.all([
+      this.getTopics(connectionName),
+      this.getNodes(connectionName),
+    ]);
+
+    // For each topic, get publishers and subscribers
+    // roslib doesn't have a direct getTopicInfo, so we'll use rosapi services
+    const publishers: Array<{ topic: string; nodes: string[] }> = [];
+    const subscribers: Array<{ topic: string; nodes: string[] }> = [];
+
+    // We need to get topic info for each topic - this uses rosapi/topic_info
+    const topicInfoPromises = topics.map((topic) =>
+      this.getTopicInfo(connectionName, topic).catch(() => null)
+    );
+
+    const topicInfos = await Promise.all(topicInfoPromises);
+
+    topicInfos.forEach((info, idx) => {
+      if (info) {
+        publishers.push({ topic: topics[idx], nodes: info.publishers });
+        subscribers.push({ topic: topics[idx], nodes: info.subscribers });
+      }
+    });
+
+    return { publishers, subscribers };
+  }
+
+  // Get publisher and subscriber nodes for a specific topic
+  async getTopicInfo(
+    connectionName: string,
+    topicName: string
+  ): Promise<{ publishers: string[]; subscribers: string[] }> {
+    const connection = this.connections.get(connectionName);
+    if (!connection) {
+      throw new Error(`Connection ${connectionName} not found`);
+    }
+
+    // Use rosapi/publishers and rosapi/subscribers services
+    const pubService = new ROSLIB.Service({
+      ros: connection,
+      name: "/rosapi/publishers",
+      serviceType: "rosapi/Publishers",
+    });
+
+    const subService = new ROSLIB.Service({
+      ros: connection,
+      name: "/rosapi/subscribers",
+      serviceType: "rosapi/Subscribers",
+    });
+
+    const pubPromise = new Promise<string[]>((resolve) => {
+      pubService.callService(
+        { topic: topicName } as any,
+        (response: unknown) => {
+          const res = response as { publishers: string[] };
+          resolve(res.publishers || []);
+        },
+        () => resolve([])
+      );
+    });
+
+    const subPromise = new Promise<string[]>((resolve) => {
+      subService.callService(
+        { topic: topicName } as any,
+        (response: unknown) => {
+          const res = response as { subscribers: string[] };
+          resolve(res.subscribers || []);
+        },
+        () => resolve([])
+      );
+    });
+
+    const [publishers, subscribers] = await Promise.all([
+      pubPromise,
+      subPromise,
+    ]);
+    return { publishers, subscribers };
+  }
+
   getConnectionState(name: string): ConnectionState | undefined {
     return this.connectionStates.get(name);
   }

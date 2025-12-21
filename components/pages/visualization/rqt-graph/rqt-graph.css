@@ -1,0 +1,143 @@
+/* RQT Graph Styles */
+
+/* Node styles */
+.rosui-rqt-node {
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  min-width: 120px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.rosui-rqt-node:hover {
+  border-color: hsl(var(--primary));
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+.rosui-rqt-node[data-selected="true"] {
+  border-color: hsl(var(--primary));
+  box-shadow: 0 0 0 2px hsl(var(--primary) / 0.2);
+}
+
+.rosui-rqt-nodeLabel {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 140px;
+}
+
+.rosui-rqt-nodeMeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 10px;
+  color: var(--muted-foreground);
+}
+
+.rosui-rqt-nodePubs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.rosui-rqt-nodePubs svg {
+  color: #10b981;
+}
+
+.rosui-rqt-nodeSubs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.rosui-rqt-nodeSubs svg {
+  color: #3b82f6;
+}
+
+/* Topic node styles */
+.rosui-rqt-topic {
+  background: hsl(var(--muted));
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  padding: 6px 10px;
+  min-width: 100px;
+  font-size: 11px;
+  font-family: var(--font-mono);
+}
+
+.rosui-rqt-topic[data-selected="true"] {
+  border-color: hsl(var(--primary));
+  border-style: solid;
+}
+
+/* Edge styles */
+.rosui-rqt-edgePublish {
+  stroke: #10b981;
+  stroke-width: 1.5;
+}
+
+.rosui-rqt-edgeSubscribe {
+  stroke: #3b82f6;
+  stroke-width: 1.5;
+}
+
+.rosui-rqt-edgeDefault {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+/* ReactFlow customization */
+.rosui-rqt-reactflow .react-flow__edge-path {
+  stroke-opacity: 0.6;
+}
+
+.rosui-rqt-reactflow .react-flow__edge:hover .react-flow__edge-path {
+  stroke-opacity: 1;
+  stroke-width: 2;
+}
+
+.rosui-rqt-reactflow .react-flow__controls {
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.rosui-rqt-reactflow .react-flow__controls-button {
+  background: var(--background);
+  border: none;
+  border-bottom: 1px solid var(--border);
+}
+
+.rosui-rqt-reactflow .react-flow__controls-button:last-child {
+  border-bottom: none;
+}
+
+.rosui-rqt-reactflow .react-flow__controls-button:hover {
+  background: hsl(var(--muted));
+}
+
+.rosui-rqt-reactflow .react-flow__background {
+  background-color: var(--background);
+}
+
+/* Namespace group */
+.rosui-rqt-nsGroup {
+  background: hsl(var(--muted) / 0.3);
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  padding: 12px;
+}
+
+.rosui-rqt-nsGroupLabel {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  margin-bottom: 8px;
+}
