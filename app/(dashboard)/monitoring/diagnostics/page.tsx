@@ -1,5 +1,5 @@
-import React from "react";
+import { DiagnosticsDisplay } from "@/components/pages/monitoring/diagnostics";
 
-export default function Diagnostics() {
-  return <div>Diagnostics</div>;
+export default function DiagnosticsPage() {
+  return <DiagnosticsDisplay activeTab="overview" />;
 }

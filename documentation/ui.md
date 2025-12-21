@@ -161,101 +161,90 @@ className = "w-[260px]";
 
 ### Regular Card
 
-Used for dashboard widgets, metrics displays, and data visualizations. Features header at bottom with content area above.
+Used for dashboard widgets, metrics displays, and data visualizations. Features a two-layer structure with an outer container providing the double-border effect and an inner card containing the content. Footer is positioned in the outer container padding below the inner card.
 
 #### Structure
 
 ```
-┌─ Card Container ─────────────────────────────────────┐
-│  bg-[#171717] rounded-lg border border-border       │
-│  overflow-hidden                                     │
-│                                                      │
-│  ┌─ Content Header ────────────────────────────┐    │
-│  │  px-4 py-3                                   │    │
-│  │  Title: font-medium text-foreground          │    │
-│  │  Subtitle (optional): text-muted-foreground  │    │
-│  │  Value: text-2xl font-semibold               │    │
-│  └──────────────────────────────────────────────┘    │
-│                                                      │
-│  ┌─ Chart/Content Area ────────────────────────┐    │
-│  │  bg-[#1f1f1f] flex-1                         │    │
-│  │  [visualization content]                     │    │
-│  └──────────────────────────────────────────────┘    │
-│                                                      │
-│  ┌─ Footer ────────────────────────────────────┐    │
-│  │  px-4 py-3 border-t border-border            │    │
-│  │  flex justify-between items-center           │    │
-│  │  [Timestamp] ←─────────────→ [Action Link]   │    │
-│  └──────────────────────────────────────────────┘    │
-└──────────────────────────────────────────────────────┘
+┌─ Outer Container ────────────────────────────────────┐
+│  bg-[#f9f9fb] dark:bg-sidebar                        │
+│  rounded-xl p-1 shadow-inner                         │
+│                                                       │
+│  ┌─ Inner Card Container ─────────────────────────┐  │
+│  │  bg-white dark:bg-background                   │  │
+│  │  rounded-lg overflow-hidden flex flex-col      │  │
+│  │                                                 │  │
+│  │  ┌─ Content Area ────────────────────────────┐ │  │
+│  │  │  bg-background flex-1 min-h-[180px]       │ │  │
+│  │  │  [chart/visualization content]            │ │  │
+│  │  └───────────────────────────────────────────┘ │  │
+│  └─────────────────────────────────────────────────┘  │
+│                                                       │
+│  ┌─ Footer (in outer padding) ─────────────────────┐  │
+│  │  px-4 py-3 flex justify-between items-center    │  │
+│  │  [Icon + Label] ←────────────→ [Live Value]     │  │
+│  └─────────────────────────────────────────────────┘  │
+└───────────────────────────────────────────────────────┘
 ```
 
 #### Classes
 
 ```tsx
-// Card Container
-className =
-  "bg-[#171717] rounded-lg border border-border overflow-hidden flex flex-col";
+// Outer Container (provides double-border effect)
+className = "bg-[#f9f9fb] dark:bg-sidebar rounded-xl p-1 shadow-inner";
 
-// Content Header
-className = "px-4 py-3";
-// Title Row
-className = "flex items-center gap-2";
-// Title
-className = "text-foreground font-medium text-sm";
-// Info Icon (optional)
-className = "text-muted-foreground size-4";
-// Large Value
-className = "text-2xl font-semibold text-foreground mt-1";
-// Subtitle
-className = "text-muted-foreground text-xs";
-
-// Chart/Content Area
-className = "bg-[#1f1f1f] flex-1 min-h-[120px]";
-
-// Footer
+// Inner Card Container (no border, clean look)
 className =
-  "px-4 py-3 border-t border-border flex justify-between items-center";
-// Timestamp
-className = "flex items-center gap-2 text-xs text-muted-foreground";
-// Action Link
-className =
-  "flex items-center gap-1 text-xs text-foreground hover:text-primary transition-colors";
+  "bg-white dark:bg-background rounded-lg overflow-hidden flex flex-col";
+
+// Content Area (for charts/visualizations)
+className = "bg-background flex-1 min-h-[180px]";
+
+// Footer (outside inner card, in outer container padding)
+className = "px-4 py-3 flex justify-between items-center";
+
+// Footer Left (Icon + Label)
+className = "flex items-center gap-2 text-sm font-medium text-foreground";
+// Icon
+className = "h-4 w-4";
+
+// Footer Right (Live Value)
+className = "flex items-center gap-1.5";
+// Value
+className = "text-lg font-semibold text-foreground tabular-nums";
+// Unit
+className = "text-xs text-muted-foreground";
 ```
 
 #### Example Usage
 
 ```tsx
-<div className="bg-[#171717] rounded-lg border border-border overflow-hidden flex flex-col">
-  {/* Content Header */}
-  <div className="px-4 py-3">
-    <div className="flex items-center gap-2">
-      <span className="text-foreground font-medium text-sm">
-        Total sign-ups
+{
+  /* Outer container with double-border effect */
+}
+<div className="bg-[#f9f9fb] dark:bg-sidebar rounded-xl p-1 shadow-inner">
+  {/* Inner card container */}
+  <div className="bg-white dark:bg-background rounded-lg overflow-hidden flex flex-col">
+    {/* Content Area */}
+    <div className="bg-background flex-1 min-h-[180px]">
+      {/* Chart or visualization content */}
+    </div>
+  </div>
+
+  {/* Footer with label and live value */}
+  <div className="px-4 py-3 flex justify-between items-center">
+    <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+      <CpuIcon className="h-4 w-4" />
+      <span>CPU Usage</span>
+    </div>
+    <div className="flex items-center gap-1.5">
+      <span className="text-lg font-semibold text-foreground tabular-nums">
+        45.2
       </span>
-      <InfoIcon className="text-muted-foreground size-4" />
+      <span className="text-xs text-muted-foreground">%</span>
     </div>
-    <div className="text-2xl font-semibold text-foreground mt-1">0</div>
-    <div className="text-muted-foreground text-xs">All time</div>
   </div>
-
-  {/* Chart Area */}
-  <div className="bg-[#1f1f1f] flex-1 min-h-[120px] relative">
-    {/* Chart visualization */}
-  </div>
-
-  {/* Footer */}
-  <div className="px-4 py-3 border-t border-border flex justify-between items-center">
-    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-      <ClockIcon className="size-3" />
-      <span>Updated about 1h ago</span>
-    </div>
-    <a className="flex items-center gap-1 text-xs text-foreground hover:text-primary transition-colors">
-      View all users
-      <ArrowRightIcon className="size-3" />
-    </a>
-  </div>
-</div>
+</div>;
 ```
 
 ---
