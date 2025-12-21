@@ -14,6 +14,7 @@ import type { ComponentProps } from "react";
 
 import { NavMain } from "@/components/sidebar/nav-main";
 import { NavUser } from "@/components/sidebar/nav-user";
+import { useTheme } from "next-themes";
 import {
   Sidebar,
   SidebarContent,
@@ -32,6 +33,7 @@ import {
   roscoreIcon,
   visualizationIcon,
   workflowIcon,
+  LogoIcon,
 } from "../ui/icons";
 
 type AppSidebarProps = ComponentProps<typeof Sidebar> & {};
@@ -40,23 +42,23 @@ const sidebarData = {
   navMain: [
     {
       title: "ROS CORE",
-      url: "#",
+      url: "/roscore",
       icon: roscoreIcon,
       isActive: true,
-      items: [
-        {
-          title: "Topics",
-          url: "/roscore",
-        },
-        {
-          title: "Services",
-          url: "/roscore/services",
-        },
-        {
-          title: "Parameters",
-          url: "/roscore/params",
-        },
-      ],
+      // items: [
+      //   {
+      //     title: "Topics",
+      //     url: "/roscore",
+      //   },
+      //   {
+      //     title: "Services",
+      //     url: "/roscore/services",
+      //   },
+      //   {
+      //     title: "Parameters",
+      //     url: "/roscore/params",
+      //   },
+      // ],
     },
     {
       title: "Visualization",
@@ -77,7 +79,7 @@ const sidebarData = {
         },
         {
           title: "Camera Feeds",
-          url: "#",
+          url: "/visualization/image",
         },
         {
           title: "TF Transforms",
@@ -207,6 +209,7 @@ const sidebarData = {
 
 export function AppSidebar() {
   const { isSignedIn, user, isLoaded } = useUser();
+  const { resolvedTheme } = useTheme();
 
   const sidebarUser = {
     name: user?.username || "",
@@ -222,15 +225,12 @@ export function AppSidebar() {
             <SidebarMenuButton size="lg" asChild>
               <a href="#" className="flex items-center gap-1">
                 <div className="text-sidebar-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg relative">
-                  <Image
-                    src="/logo.svg"
-                    alt="ROSUI"
-                    width={20}
-                    height={20}
-                    className="text-white"
+                  <LogoIcon
+                    fill={resolvedTheme === "dark" ? "white" : "#3D3D3D"}
+                    className="size-6"
                   />
                 </div>
-                <div className="flex flex-1 items-center gap-2 text-left text-sm leading-tight">
+                <div className="flex flex-1 items-center gap-2 text-left text-xl leading-tight">
                   <span className="truncate font-medium">ROSUI</span>
                 </div>
               </a>
