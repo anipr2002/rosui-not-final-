@@ -75,7 +75,7 @@ const sidebarData = {
         },
         {
           title: "3D Vis",
-          url: "/visualization/3d-vis",
+          url: "/visualization/3d",
         },
         {
           title: "Camera Feeds",
