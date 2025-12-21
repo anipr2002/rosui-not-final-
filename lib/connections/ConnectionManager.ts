@@ -225,16 +225,244 @@ export class ConnectionManager {
   async getMessageDetails(
     connectionName: string,
     messageType: string
-  ): Promise<{ typedefs: Array<{ fieldnames: string[]; fieldtypes: string[]; type: string }> }> {
+  ): Promise<{
+    typedefs: Array<{
+      fieldnames: string[];
+      fieldtypes: string[];
+      type: string;
+    }>;
+  }> {
     const connection = this.connections.get(connectionName);
     if (!connection) {
       throw new Error(`Connection ${connectionName} not found`);
     }
 
     return new Promise((resolve, reject) => {
-      connection.getMessageDetails(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (connection as any).getMessageDetails(
         { type: messageType },
-        (details: { typedefs: Array<{ fieldnames: string[]; fieldtypes: string[]; type: string }> }) => resolve(details),
+        (details: {
+          typedefs: Array<{
+            fieldnames: string[];
+            fieldtypes: string[];
+            type: string;
+          }>;
+        }) => resolve(details),
+        (error: string) => reject(new Error(error))
+      );
+    });
+  }
+
+  // Get list of available services
+  async getServices(connectionName: string): Promise<{ services: string[] }> {
+    const connection = this.connections.get(connectionName);
+    if (!connection) {
+      throw new Error(`Connection ${connectionName} not found`);
+    }
+
+    return new Promise((resolve, reject) => {
+      connection.getServices(
+        (services: string[]) => resolve({ services }),
+        (error: string) => reject(new Error(error))
+      );
+    });
+  }
+
+  // Get service type for a specific service
+  async getServiceType(
+    connectionName: string,
+    serviceName: string
+  ): Promise<string> {
+    const connection = this.connections.get(connectionName);
+    if (!connection) {
+      throw new Error(`Connection ${connectionName} not found`);
+    }
+
+    return new Promise((resolve, reject) => {
+      connection.getServiceType(
+        serviceName,
+        (type: string) => resolve(type),
+        (error: string) => reject(new Error(error))
+      );
+    });
+  }
+
+  // Get service request/response message details
+  async getServiceRequestDetails(
+    connectionName: string,
+    serviceType: string
+  ): Promise<{
+    request: { fieldnames: string[]; fieldtypes: string[] };
+    response: { fieldnames: string[]; fieldtypes: string[] };
+  }> {
+    const connection = this.connections.get(connectionName);
+    if (!connection) {
+      throw new Error(`Connection ${connectionName} not found`);
+    }
+
+    // Service types are in format "package/ServiceName"
+    // Request type is "package/ServiceName_Request" or just the request fields
+    // We use getMessageDetails on the service type which returns both request and response
+    return new Promise((resolve, reject) => {
+      // rosbridge provides getServiceRequestDetails via rosapi - expects string type
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (connection as any).getServiceRequestDetails(
+        serviceType,
+        (details: {
+          typedefs: Array<{
+            fieldnames: string[];
+            fieldtypes: string[];
+            type: string;
+          }>;
+        }) => {
+          // Parse the typedefs to extract request and response schemas
+          const requestFields: { fieldnames: string[]; fieldtypes: string[] } =
+            {
+              fieldnames: [],
+              fieldtypes: [],
+            };
+          const responseFields: { fieldnames: string[]; fieldtypes: string[] } =
+            {
+              fieldnames: [],
+              fieldtypes: [],
+            };
+
+          for (const typedef of details.typedefs) {
+            if (
+              typedef.type.endsWith("Request") ||
+              typedef.type.endsWith("_Request")
+            ) {
+              requestFields.fieldnames = typedef.fieldnames;
+              requestFields.fieldtypes = typedef.fieldtypes;
+            } else if (
+              typedef.type.endsWith("Response") ||
+              typedef.type.endsWith("_Response")
+            ) {
+              responseFields.fieldnames = typedef.fieldnames;
+              responseFields.fieldtypes = typedef.fieldtypes;
+            }
+          }
+
+          // If no explicit Request/Response types found, use the first typedef as request
+          if (
+            requestFields.fieldnames.length === 0 &&
+            details.typedefs.length > 0
+          ) {
+            requestFields.fieldnames = details.typedefs[0].fieldnames || [];
+            requestFields.fieldtypes = details.typedefs[0].fieldtypes || [];
+          }
+
+          resolve({ request: requestFields, response: responseFields });
+        },
+        (error: string) => reject(new Error(error))
+      );
+    });
+  }
+
+  // Call a ROS service
+  async callService(
+    connectionName: string,
+    serviceName: string,
+    serviceType: string,
+    request: Record<string, unknown>
+  ): Promise<unknown> {
+    const connection = this.connections.get(connectionName);
+    if (!connection) {
+      throw new Error(`Connection ${connectionName} not found`);
+    }
+
+    const service = new ROSLIB.Service({
+      ros: connection,
+      name: serviceName,
+      serviceType: serviceType,
+    });
+
+    return new Promise((resolve, reject) => {
+      // roslib accepts plain objects for service requests
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      service.callService(
+        request as any,
+        (response: unknown) => resolve(response),
+        (error: string) => reject(new Error(error))
+      );
+    });
+  }
+
+  // Get list of all parameter names
+  async getParams(connectionName: string): Promise<string[]> {
+    const connection = this.connections.get(connectionName);
+    if (!connection) {
+      throw new Error(`Connection ${connectionName} not found`);
+    }
+
+    return new Promise((resolve, reject) => {
+      connection.getParams(
+        (params: string[]) => resolve(params),
+        (error: string) => reject(new Error(error))
+      );
+    });
+  }
+
+  // Get a specific parameter value
+  async getParam(connectionName: string, paramName: string): Promise<unknown> {
+    const connection = this.connections.get(connectionName);
+    if (!connection) {
+      throw new Error(`Connection ${connectionName} not found`);
+    }
+
+    const param = new ROSLIB.Param({
+      ros: connection,
+      name: paramName,
+    });
+
+    return new Promise((resolve, reject) => {
+      param.get(
+        (value: unknown) => resolve(value),
+        (error: string) => reject(new Error(error))
+      );
+    });
+  }
+
+  // Set a parameter value
+  async setParam(
+    connectionName: string,
+    paramName: string,
+    value: unknown
+  ): Promise<void> {
+    const connection = this.connections.get(connectionName);
+    if (!connection) {
+      throw new Error(`Connection ${connectionName} not found`);
+    }
+
+    const param = new ROSLIB.Param({
+      ros: connection,
+      name: paramName,
+    });
+
+    return new Promise((resolve, reject) => {
+      param.set(
+        value,
+        () => resolve(),
+        (error: string) => reject(new Error(error))
+      );
+    });
+  }
+
+  // Delete a parameter
+  async deleteParam(connectionName: string, paramName: string): Promise<void> {
+    const connection = this.connections.get(connectionName);
+    if (!connection) {
+      throw new Error(`Connection ${connectionName} not found`);
+    }
+
+    const param = new ROSLIB.Param({
+      ros: connection,
+      name: paramName,
+    });
+
+    return new Promise((resolve, reject) => {
+      param.delete(
+        () => resolve(),
         (error: string) => reject(new Error(error))
       );
     });
