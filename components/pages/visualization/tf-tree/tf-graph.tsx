@@ -1,6 +1,12 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import {
   Background,
@@ -23,6 +29,9 @@ import { useConnectionStore } from "@/lib/stores/connectionStore";
 import type { TfGraphSnapshot, TfNodeData } from "@/lib/tf/types";
 
 function FrameNode({ data }: { data: TfNodeData }) {
+  // Format a number for display
+  const fmt = (n: number | undefined) => (n !== undefined ? n.toFixed(2) : "—");
+
   return (
     <div className="rosui-tf-node" data-root={String(!!data?.isRoot)}>
       {/* Handles are required for edges. Keep them visually hidden but present. */}
@@ -38,27 +47,47 @@ function FrameNode({ data }: { data: TfNodeData }) {
         position={Position.Bottom}
         style={{ opacity: 0, width: 1, height: 1, border: "none" }}
       />
+
+      {/* Header */}
       <div className="rosui-tf-nodeHeader">
-        <div className="flex items-center justify-between gap-2">
+        <div className="rosui-tf-headerRow">
           <div className="rosui-tf-nodeTitle">{data?.label}</div>
-          {data?.isRoot && (
-            <span className="rounded-full border px-2 py-0.5 text-[11px] text-muted-foreground">
-              root
-            </span>
-          )}
+          {data?.isRoot && <span className="rosui-tf-rootBadge">root</span>}
         </div>
       </div>
-      <div className="rosui-tf-nodeMeta">
-        <div className="flex justify-between gap-3">
-          <span>children</span>
-          <span className="tabular-nums">{data?.childCount ?? 0}</span>
+
+      {/* Body */}
+      <div className="rosui-tf-nodeBody">
+        {/* Meta info */}
+        <div className="rosui-tf-metaRow">
+          <span className="rosui-tf-metaLabel">children</span>
+          <span className="rosui-tf-metaValue">{data?.childCount ?? 0}</span>
         </div>
-        <div className="flex justify-between gap-3">
-          <span>parent</span>
-          <span className="font-mono text-[11px] text-muted-foreground">
-            {data?.parent ?? "—"}
-          </span>
+        <div className="rosui-tf-metaRow">
+          <span className="rosui-tf-metaLabel">parent</span>
+          <span className="rosui-tf-metaValueMono">{data?.parent ?? "—"}</span>
         </div>
+
+        {/* Rotation (RPY in degrees) - only show if data available */}
+        {data?.rpyDeg && (
+          <div className="rosui-tf-rotationSection">
+            <div className="rosui-tf-sectionLabel">rotation (deg)</div>
+            <div className="rosui-tf-rotationGrid">
+              <span className="rosui-tf-rotationLabel">R</span>
+              <span className="rosui-tf-rotationValue">
+                {fmt(data.rpyDeg.roll)}
+              </span>
+              <span className="rosui-tf-rotationLabel">P</span>
+              <span className="rosui-tf-rotationValue">
+                {fmt(data.rpyDeg.pitch)}
+              </span>
+              <span className="rosui-tf-rotationLabel">Y</span>
+              <span className="rosui-tf-rotationValue">
+                {fmt(data.rpyDeg.yaw)}
+              </span>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -119,14 +148,61 @@ export function TfGraph({ onNodeSelect }: TfGraphProps) {
     return frames.slice().sort();
   }, [snapshot?.frames]);
 
+  // Track frame structure to detect actual structural changes
+  const prevStructureKeyRef = useRef("");
+
+  // Build a stable structure key from frame IDs
+  const structureKey = useMemo(() => {
+    if (!snapshot?.frames) return "";
+    return snapshot.frames
+      .map((f) => f.frame)
+      .sort()
+      .join("|");
+  }, [snapshot?.frames]);
+
   useEffect(() => {
     if (!snapshot) {
       setNodes([]);
       setEdges([]);
+      prevStructureKeyRef.current = "";
       return;
     }
-    setNodes(buildFlowNodes(snapshot));
-    setEdges(buildFlowEdges(snapshot));
+
+    const newNodes = buildFlowNodes(snapshot);
+    const newEdges = buildFlowEdges(snapshot);
+
+    // Check if structure changed (frames added/removed)
+    if (structureKey !== prevStructureKeyRef.current) {
+      // Structure changed - full rebuild
+      setNodes(newNodes);
+      setEdges(newEdges);
+      prevStructureKeyRef.current = structureKey;
+    } else {
+      // Only data changed - update in place to preserve ReactFlow state
+      setNodes((currentNodes) =>
+        currentNodes.map((node) => {
+          const newNode = newNodes.find((n) => n.id === node.id);
+          if (newNode) {
+            return { ...node, data: newNode.data };
+          }
+          return node;
+        })
+      );
+      setEdges((currentEdges) =>
+        currentEdges.map((edge) => {
+          const newEdge = newEdges.find((e) => e.id === edge.id);
+          if (newEdge) {
+            return {
+              ...edge,
+              data: newEdge.data,
+              className: newEdge.className,
+            };
+          }
+          return edge;
+        })
+      );
+    }
+
     // If selection no longer exists, clear it.
     if (
       selectedFrame &&
@@ -136,12 +212,15 @@ export function TfGraph({ onNodeSelect }: TfGraphProps) {
       onNodeSelect?.(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [snapshot?.atMs]);
+  }, [snapshot, structureKey]);
 
-  const handleNodeClick = (_: React.MouseEvent, node: Node) => {
-    setSelectedFrame(node.id);
-    onNodeSelect?.(node.id);
-  };
+  const handleNodeClick = useCallback(
+    (_: React.MouseEvent, node: Node) => {
+      setSelectedFrame(node.id);
+      onNodeSelect?.(node.id);
+    },
+    [onNodeSelect]
+  );
 
   const filteredFrames = useMemo(() => {
     if (!frameList.length) return [];
@@ -200,7 +279,7 @@ export function TfGraph({ onNodeSelect }: TfGraphProps) {
         nodesDraggable={false}
         nodesConnectable={false}
         elementsSelectable={true}
-        onlyRenderVisibleElements
+        nodeOrigin={[0.5, 0]}
       >
         <Background gap={20} size={1} />
         <Controls showInteractive={false} className="!bottom-4 !left-4" />

@@ -28,6 +28,9 @@ export interface TfNodeData {
   parent: string | null;
   childCount: number;
   isRoot: boolean;
+  translation?: { x: number; y: number; z: number };
+  rotation?: { x: number; y: number; z: number; w: number };
+  rpyDeg?: { roll: number; pitch: number; yaw: number };
   [key: string]: unknown;
 }
 
@@ -114,8 +117,8 @@ export const DEFAULT_TF_SETTINGS: TfSettings = {
   tfStaticPriority: "medium",
   stalenessMs: 500,
   layout: {
-    nodeXSpacing: 200,
-    nodeYSpacing: 120,
+    nodeXSpacing: 250,
+    nodeYSpacing: 180,
     maxNodes: 500,
     maxEdges: 1000,
   },

@@ -162,11 +162,30 @@ class TfProcessor {
       const xIndex = depthWidths.get(depth) ?? 0;
       depthWidths.set(depth, xIndex + 1);
 
+      // Compute RPY in degrees from quaternion if transform exists
+      let translation: { x: number; y: number; z: number } | undefined;
+      let rotation: { x: number; y: number; z: number; w: number } | undefined;
+      let rpyDeg: { roll: number; pitch: number; yaw: number } | undefined;
+
+      if (data.lastTransform) {
+        translation = data.lastTransform.translation;
+        rotation = data.lastTransform.rotation;
+        const rpy = this.quaternionToRPY(data.lastTransform.rotation);
+        rpyDeg = {
+          roll: (rpy.roll * 180) / Math.PI,
+          pitch: (rpy.pitch * 180) / Math.PI,
+          yaw: (rpy.yaw * 180) / Math.PI,
+        };
+      }
+
       const nodeData: TfNodeData = {
         label: frame,
         parent: data.parent,
         childCount: data.children.size,
         isRoot: !data.parent,
+        translation,
+        rotation,
+        rpyDeg,
       };
 
       nodes.push({
