@@ -239,9 +239,10 @@ export class ConnectionManager {
     }
 
     return new Promise((resolve, reject) => {
+      // rosapi expects just the type string, not wrapped in an object
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (connection as any).getMessageDetails(
-        { type: messageType },
+        messageType,
         (details: {
           typedefs: Array<{
             fieldnames: string[];
