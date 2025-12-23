@@ -366,3 +366,105 @@
     --_ceramic-icon-fill: color-mix(in srgb, #fff calc(0.16 * 100%), transparent);
   }
 }
+
+/* ===========================
+   ROSUI Mosaic (react-mosaic)
+   Complete reset of default styles
+   =========================== */
+
+.rosui-mosaic {
+  height: 100%;
+  width: 100%;
+}
+
+.rosui-mosaic .mosaic-root {
+  top: 4px;
+  right: 4px;
+  bottom: 4px;
+  left: 4px;
+}
+
+/* Splitter - completely invisible, blue line on hover only */
+.rosui-mosaic .mosaic-split {
+  background: transparent !important;
+  opacity: 1 !important;
+}
+.rosui-mosaic .mosaic-split .mosaic-split-line {
+  background: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
+}
+.rosui-mosaic .mosaic-split:hover .mosaic-split-line {
+  background: #0066ff !important;
+}
+
+/* Tile windows - completely transparent container */
+.rosui-mosaic .mosaic-window {
+  margin: 2px !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
+}
+
+/* Reset toolbar completely - no visual styling */
+.rosui-mosaic .mosaic-window-toolbar {
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
+  border-radius: 0 !important;
+}
+
+/* Hide ALL default mosaic elements */
+.rosui-mosaic .mosaic-window-title,
+.rosui-mosaic .mosaic-window-controls,
+.rosui-mosaic .mosaic-default-control,
+.rosui-mosaic .mosaic-window-additional-actions-bar,
+.rosui-mosaic .mosaic-window-body-overlay,
+.rosui-mosaic .bp3-button-group,
+.rosui-mosaic .bp4-button-group,
+.rosui-mosaic button.mosaic-default-control {
+  display: none !important;
+  visibility: hidden !important;
+}
+
+/* Content panel - simple clean card */
+.rosui-mosaic .mosaic-window-body {
+  margin-top: 0 !important;
+  border-radius: 0 0 12px 12px !important;
+  background: var(--background) !important;
+  border: 1px solid var(--border) !important;
+  border-top: none !important;
+  box-shadow: none !important;
+}
+.dark .rosui-mosaic .mosaic-window-body {
+  background: var(--background) !important;
+}
+
+/* Drop preview */
+/* Drop target (the highlight where it will land) */
+.rosui-mosaic .drop-target-container .drop-target.drop-target-hover {
+  background: rgba(132, 107, 255, 0.2) !important; /* Purple translucent */
+  border: 2px solid #846bff !important;
+  border-radius: var(--radius) !important;
+  opacity: 1 !important;
+}
+
+/* Also ensure non-hovered targets are transparent so we only see the active one */
+.rosui-mosaic .drop-target-container .drop-target {
+  background: transparent !important;
+  border: none !important;
+  border-radius: var(--radius) !important;
+}
+
+/* Drag preview (the ghost following the mouse) */
+.rosui-mosaic .mosaic-preview {
+  border-radius: 1rem !important;
+  background: rgba(132, 107, 255, 0.1) !important;
+  border: 1px solid #846bff !important;
+}

@@ -34,6 +34,7 @@ import {
   visualizationIcon,
   workflowIcon,
   LogoIcon,
+  liveDashboardIcon,
 } from "../ui/icons";
 
 type AppSidebarProps = ComponentProps<typeof Sidebar> & {};
@@ -85,11 +86,17 @@ const sidebarData = {
           title: "TF Transforms",
           url: "/visualization/tf-tree",
         },
-        {
-          title: "Live Dashboard",
-          url: "/visualization/live-dashboard",
-        },
       ],
+    },
+    {
+      title: "Live Dashboard",
+      url: "/dashboard/live",
+      icon: liveDashboardIcon,
+    },
+    {
+      title: "Mosaic Prototype",
+      url: "/dashboard/mosaic",
+      icon: liveDashboardIcon,
     },
     {
       title: "ROSBAG",

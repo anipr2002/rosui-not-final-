@@ -1,8 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Enable Turbopack (required for Next.js 16)
-  // Workers are automatically supported in Turbopack
+  // Use Turbopack for faster development (pure JS LZ4 decompression)
   turbopack: {},
 };
 

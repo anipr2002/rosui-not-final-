@@ -61,6 +61,18 @@ export const aiIcon = () => {
   );
 };
 
+export const liveDashboardIcon = () => {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      className="shrink-0 fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] size-6 stroke-[1.5] text-default"
+    >
+      <path d="M3.75 4.5L10.25 4.5L10.25 9L3.75 9L3.75 4.5ZM13.75 16.5L20.25 16.5L20.25 21L13.75 21L13.75 16.5ZM3.75 12.5L10.25 12.5L10.25 21L3.75 21L3.75 12.5ZM13.75 4.5L20.25 4.5L20.25 13L13.75 13L13.75 4.5Z"></path>
+    </svg>
+  );
+};
+
 export const workflowIcon = () => {
   return (
     <svg
