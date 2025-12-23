@@ -3,8 +3,8 @@
 import { useMemo, useRef, useEffect } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
-import { useScene3DStore } from "@/lib/stores/scene3dStore";
-import { useRosSubscription } from "@/hooks/useRosSubscription";
+import { useScene3DStore } from "@/lib/panels/PanelStoreContext";
+import { useMessageSubscription } from "@/hooks/useMessageSubscription";
 import type { LaserScanTopicConfig, LaserScanMessage } from "@/lib/3d/types";
 
 interface LaserScanRendererProps {
@@ -108,9 +108,7 @@ function hexToRgb(hex: string): { r: number; g: number; b: number } {
 
 // ==================== Parse LaserScan ====================
 
-function parseLaserScan(
-  msg: LaserScanMessage
-): {
+function parseLaserScan(msg: LaserScanMessage): {
   points: Float32Array;
   intensities: Float32Array;
   ranges: Float32Array;
@@ -159,14 +157,20 @@ function parseLaserScan(
 // ==================== Main Renderer ====================
 
 export function LaserScanRenderer({ config }: LaserScanRendererProps) {
-  const setLaserScan = useScene3DStore((state) => state.setLaserScan);
+  // Get the store hook (panel-scoped or global fallback)
+  const store = useScene3DStore();
 
-  // Subscribe to the laser scan topic
-  const { data } = useRosSubscription<LaserScanMessage>(
+  const setLaserScan = store((state) => state.setLaserScan);
+  const source = store((state) => state.source);
+  const connectionName = store((state) => state.connectionName);
+
+  // Subscribe to the laser scan topic using the unified hook
+  const { data } = useMessageSubscription<LaserScanMessage>(
     config.topic,
     config.messageType,
     {
-      connectionName: "primary",
+      source,
+      connectionName,
       throttleRate: config.throttleRate,
       priority: config.priority,
       enableDeduplication: false, // Scans change frequently

@@ -10,8 +10,12 @@ import { PathLayer, ScatterplotLayer } from "@deck.gl/layers";
 import type { MapViewState } from "@deck.gl/core";
 import "maplibre-gl/dist/maplibre-gl.css";
 
-import { MapStoreProvider, useMapPanelStore } from "@/lib/panels/PanelStoreContext";
+import {
+  MapStoreProvider,
+  useMapPanelStore,
+} from "@/lib/panels/PanelStoreContext";
 import { useConnectionStore } from "@/lib/stores/connectionStore";
+import { usePlaybackStore } from "@/lib/stores/playbackStore";
 import { connectionManager } from "@/lib/connections/ConnectionManager";
 import {
   TILE_LAYERS,
@@ -60,6 +64,9 @@ function MapPanelContent({
   // Connection state (for live mode)
   const connectionState = useConnectionStore((s) => s.connectionState);
   const isConnected = source === "live" ? connectionState.isConnected : true;
+
+  // Playback engine (for playback mode)
+  const playbackEngine = usePlaybackStore((s) => s.engine);
 
   // Sync panel settings with store
   useEffect(() => {
@@ -148,6 +155,43 @@ function MapPanelContent({
     storeSettings.gpsTopic,
     storeSettings.throttleRate,
     storeSettings.priority,
+    handleGpsMessage,
+    setSubscribed,
+  ]);
+
+  // Subscribe to GPS topic (playback mode)
+  useEffect(() => {
+    if (source !== "playback" || !playbackEngine) return;
+
+    if (!storeSettings.gpsTopic) {
+      if (subscriptionRef.current) {
+        subscriptionRef.current();
+        subscriptionRef.current = null;
+        setSubscribed(false);
+      }
+      return;
+    }
+
+    const unsubscribe = playbackEngine.subscribe(
+      storeSettings.gpsTopic,
+      "sensor_msgs/NavSatFix",
+      handleGpsMessage
+    );
+
+    subscriptionRef.current = unsubscribe;
+    setSubscribed(true);
+
+    return () => {
+      if (subscriptionRef.current) {
+        subscriptionRef.current();
+        subscriptionRef.current = null;
+        setSubscribed(false);
+      }
+    };
+  }, [
+    source,
+    playbackEngine,
+    storeSettings.gpsTopic,
     handleGpsMessage,
     setSubscribed,
   ]);
@@ -341,5 +385,3 @@ function hexToRgb(hex: string): [number, number, number] {
       ]
     : [59, 130, 246];
 }
-
-

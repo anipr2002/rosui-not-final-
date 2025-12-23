@@ -3,7 +3,8 @@
 import { useMemo, useRef, useEffect, useState } from "react";
 import * as THREE from "three";
 import { Text } from "@react-three/drei";
-import { useRosSubscription } from "@/hooks/useRosSubscription";
+import { useScene3DStore } from "@/lib/panels/PanelStoreContext";
+import { useMessageSubscription } from "@/hooks/useMessageSubscription";
 import type {
   MarkerTopicConfig,
   MarkerMessage,
@@ -412,15 +413,22 @@ export function MarkerRenderer({ config }: MarkerRendererProps) {
   // Track markers by namespace:id
   const [markers, setMarkers] = useState<Map<string, MarkerMessage>>(new Map());
 
+  // Get the store hook (panel-scoped or global fallback)
+  const store = useScene3DStore();
+
+  const source = store((state) => state.source);
+  const connectionName = store((state) => state.connectionName);
+
   // Determine if subscribing to Marker or MarkerArray
   const isMarkerArray = config.messageType.includes("MarkerArray");
 
-  // Subscribe to the marker topic
-  const { data } = useRosSubscription<MarkerMessage | MarkerArrayMessage>(
+  // Subscribe to the marker topic using the unified hook
+  const { data } = useMessageSubscription<MarkerMessage | MarkerArrayMessage>(
     config.topic,
     config.messageType,
     {
-      connectionName: "primary",
+      source,
+      connectionName,
       throttleRate: config.throttleRate,
       priority: config.priority,
       enableDeduplication: false,

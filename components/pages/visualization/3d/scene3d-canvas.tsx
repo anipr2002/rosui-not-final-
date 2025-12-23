@@ -10,7 +10,7 @@ import {
   Stats,
 } from "@react-three/drei";
 import * as THREE from "three";
-import { useScene3DStore } from "@/lib/stores/scene3dStore";
+import { useScene3DStore } from "@/lib/panels/PanelStoreContext";
 import { TransformsRenderer } from "./renderers/transforms-renderer";
 import { LaserScanRenderer } from "./renderers/laser-scan-renderer";
 import { PointCloudRenderer } from "./renderers/point-cloud-renderer";
@@ -60,9 +60,12 @@ function isMarkerConfig(config: TopicConfig): config is MarkerTopicConfig {
 // ==================== Scene Content ====================
 
 function SceneContent() {
-  const settings = useScene3DStore((state) => state.settings);
-  const topicConfigs = useScene3DStore((state) => state.topicConfigs);
-  const urdfLayers = useScene3DStore((state) => state.urdfLayers);
+  // Get the store hook (panel-scoped or global fallback)
+  const store = useScene3DStore();
+
+  const settings = store((state) => state.settings);
+  const topicConfigs = store((state) => state.topicConfigs);
+  const urdfLayers = store((state) => state.urdfLayers);
 
   // Get enabled topics by type with proper type narrowing
   const allConfigs = Array.from(topicConfigs.values());
@@ -191,8 +194,11 @@ function LoadingFallback() {
 // ==================== Main Canvas Component ====================
 
 export function Scene3DCanvas() {
-  const settings = useScene3DStore((state) => state.settings);
-  const setFps = useScene3DStore((state) => state.setFps);
+  // Get the store hook (panel-scoped or global fallback)
+  const store = useScene3DStore();
+
+  const settings = store((state) => state.settings);
+  const setFps = store((state) => state.setFps);
   const containerRef = useRef<HTMLDivElement>(null);
   const [isReady, setIsReady] = useState(false);
 

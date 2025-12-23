@@ -19,4 +19,5 @@ export const scene3DPanelDefinition: PanelDefinition<Scene3DPanelSettings> = {
   minWidth: 300,
   minHeight: 200,
   supportedSources: ["live", "playback"],
+  settingsDialogSize: "xl",
 };

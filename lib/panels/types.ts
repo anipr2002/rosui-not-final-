@@ -4,6 +4,14 @@
 import type { ComponentType } from "react";
 
 /**
+ * Size of the panel settings dialog.
+ * - "default": Standard width (480px)
+ * - "large": Larger width for complex settings (640px)
+ * - "xl": Extra large for very complex panels (800px)
+ */
+export type PanelSettingsDialogSize = "default" | "large" | "xl";
+
+/**
  * Definition for a panel type that can be registered in the system.
  * Each panel type has metadata, components, and default settings.
  */
@@ -34,6 +42,9 @@ export interface PanelDefinition<TSettings = unknown> {
 
   /** Which data sources this panel supports. Default: both */
   supportedSources?: ("live" | "playback")[];
+
+  /** Size of the settings dialog. Default: "default" */
+  settingsDialogSize?: PanelSettingsDialogSize;
 }
 
 /**

@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import type { PanelSettingsDialogSize } from "@/lib/panels/types";
 
 // ==================== Types ====================
 
@@ -25,7 +26,16 @@ export interface PanelSettingsDialogProps {
   children: React.ReactNode;
   /** Additional class names for content */
   className?: string;
+  /** Size of the dialog */
+  size?: PanelSettingsDialogSize;
 }
+
+// Size class mapping - using !important to override base DialogContent max-w-lg
+const SIZE_CLASSES: Record<PanelSettingsDialogSize, string> = {
+  default: "!max-w-[520px]",
+  large: "!max-w-[720px]",
+  xl: "!max-w-[900px]",
+};
 
 // ==================== Component ====================
 
@@ -35,12 +45,14 @@ export function PanelSettingsDialog({
   title,
   children,
   className,
+  size = "default",
 }: PanelSettingsDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className={cn(
-          "sm:max-w-[480px] max-h-[85vh] overflow-hidden flex flex-col p-0",
+          SIZE_CLASSES[size],
+          "max-h-[85vh] overflow-hidden flex flex-col p-0",
           className
         )}
         showCloseButton={true}

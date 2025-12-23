@@ -89,6 +89,19 @@ export function useScene3DPanelStore(): Scene3DStoreType {
   return store;
 }
 
+// Import global store for fallback
+import { useScene3DStore as useGlobalScene3DStore } from "../stores/scene3dStore";
+
+/**
+ * Hook to access the Scene3D store.
+ * Uses the panel store if within a Scene3DStoreProvider, otherwise uses the global store.
+ * This allows renderers to work in both panel and standalone contexts.
+ */
+export function useScene3DStore(): Scene3DStoreType {
+  const panelStore = useContext(Scene3DStoreContext);
+  return panelStore || useGlobalScene3DStore;
+}
+
 // ==================== Map Store Context ====================
 
 const MapStoreContext = createContext<MapStoreType | null>(null);

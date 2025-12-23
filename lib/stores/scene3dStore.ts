@@ -19,6 +19,10 @@ import {
 // ==================== Store Interface ====================
 
 interface Scene3DStore {
+  // Data source mode
+  source: "live" | "playback";
+  connectionName: string;
+
   // Settings
   settings: Scene3DSettings;
 
@@ -50,6 +54,9 @@ interface Scene3DStore {
 
   // ==================== Actions ====================
 
+  // Source
+  setSource: (source: "live" | "playback", connectionName?: string) => void;
+
   // Settings
   setSettings: (settings: Partial<Scene3DSettings>) => void;
   setFrameSettings: (settings: Partial<Scene3DSettings["frame"]>) => void;
@@ -76,6 +83,7 @@ interface Scene3DStore {
   clearRenderData: () => void;
 
   // URDF Layer management
+  setUrdfLayers: (layers: URDFLayerConfig[]) => void;
   addUrdfLayer: () => void;
   updateUrdfLayer: (id: string, updates: Partial<URDFLayerConfig>) => void;
   removeUrdfLayer: (id: string) => void;
@@ -97,6 +105,8 @@ interface Scene3DStore {
 
 export const useScene3DStore = create<Scene3DStore>((set, get) => ({
   // Initial state
+  source: "live",
+  connectionName: "primary",
   settings: DEFAULT_SCENE3D_SETTINGS,
   topicConfigs: new Map(),
   availableTopics: [],
@@ -110,6 +120,11 @@ export const useScene3DStore = create<Scene3DStore>((set, get) => ({
   selectedTopic: null,
   fps: 0,
   messageRate: 0,
+
+  // ==================== Source Action ====================
+
+  setSource: (source, connectionName = "primary") =>
+    set({ source, connectionName }),
 
   // ==================== Settings Actions ====================
 
@@ -273,6 +288,8 @@ export const useScene3DStore = create<Scene3DStore>((set, get) => ({
     }),
 
   // ==================== URDF Layer Actions ====================
+
+  setUrdfLayers: (layers) => set({ urdfLayers: layers }),
 
   addUrdfLayer: () =>
     set((state) => ({

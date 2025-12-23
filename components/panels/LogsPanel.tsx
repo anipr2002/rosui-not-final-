@@ -4,13 +4,22 @@
 "use client";
 
 import { useEffect, useCallback, useRef, useMemo } from "react";
-import { LogsStoreProvider, useLogsPanelStore } from "@/lib/panels/PanelStoreContext";
+import {
+  LogsStoreProvider,
+  useLogsPanelStore,
+} from "@/lib/panels/PanelStoreContext";
 import { useConnectionStore } from "@/lib/stores/connectionStore";
+import { usePlaybackStore } from "@/lib/stores/playbackStore";
 import { connectionManager } from "@/lib/connections/ConnectionManager";
 import { filterLogs } from "@/lib/stores/createLogsStore";
 import type { PanelProps } from "@/lib/panels/types";
 import type { LogsPanelSettings } from "./LogsPanelSettings";
-import type { RosLogMessage, LogEntry, LogLevel, LOG_LEVEL } from "@/lib/logs/types";
+import type {
+  RosLogMessage,
+  LogEntry,
+  LogLevel,
+  LOG_LEVEL,
+} from "@/lib/logs/types";
 import { ScrollText, Pause, Play, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -48,6 +57,9 @@ function LogsPanelContent({
   // Connection state (for live mode)
   const connectionState = useConnectionStore((s) => s.connectionState);
   const isConnected = source === "live" ? connectionState.isConnected : true;
+
+  // Playback engine (for playback mode)
+  const playbackEngine = usePlaybackStore((s) => s.engine);
 
   // Sync panel settings with store
   useEffect(() => {
@@ -134,6 +146,43 @@ function LogsPanelContent({
     setSubscribed,
   ]);
 
+  // Subscribe to rosout topic (playback mode)
+  useEffect(() => {
+    if (source !== "playback" || !playbackEngine) return;
+
+    if (!storeSettings.topic) {
+      if (subscriptionRef.current) {
+        subscriptionRef.current();
+        subscriptionRef.current = null;
+        setSubscribed(false);
+      }
+      return;
+    }
+
+    const unsub = playbackEngine.subscribe(
+      storeSettings.topic,
+      "rcl_interfaces/Log",
+      handleLogMessage
+    );
+
+    subscriptionRef.current = unsub;
+    setSubscribed(true);
+
+    return () => {
+      if (subscriptionRef.current) {
+        subscriptionRef.current();
+        subscriptionRef.current = null;
+        setSubscribed(false);
+      }
+    };
+  }, [
+    source,
+    playbackEngine,
+    storeSettings.topic,
+    handleLogMessage,
+    setSubscribed,
+  ]);
+
   // Auto-scroll to bottom
   useEffect(() => {
     if (storeSettings.autoScroll && scrollRef.current) {
@@ -142,7 +191,10 @@ function LogsPanelContent({
   }, [logs.length, storeSettings.autoScroll]);
 
   // Filter logs
-  const filteredLogs = useMemo(() => filterLogs(logs, filters), [logs, filters]);
+  const filteredLogs = useMemo(
+    () => filterLogs(logs, filters),
+    [logs, filters]
+  );
 
   const hasLogs = filteredLogs.length > 0;
 
@@ -157,7 +209,11 @@ function LogsPanelContent({
             className="h-7 w-7"
             onClick={() => setPaused(!isPaused)}
           >
-            {isPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
+            {isPaused ? (
+              <Play className="h-4 w-4" />
+            ) : (
+              <Pause className="h-4 w-4" />
+            )}
           </Button>
           <Button
             variant="ghost"
@@ -174,14 +230,9 @@ function LogsPanelContent({
       </div>
 
       {/* Log entries */}
-      <div
-        ref={scrollRef}
-        className="flex-1 overflow-auto font-mono text-xs"
-      >
+      <div ref={scrollRef} className="flex-1 overflow-auto font-mono text-xs">
         {hasLogs ? (
-          filteredLogs.map((log) => (
-            <LogEntryRow key={log.id} entry={log} />
-          ))
+          filteredLogs.map((log) => <LogEntryRow key={log.id} entry={log} />)
         ) : (
           <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
             <ScrollText className="h-8 w-8 mb-2 opacity-50" />
@@ -275,5 +326,3 @@ export function LogsPanel({
     </LogsStoreProvider>
   );
 }
-
-

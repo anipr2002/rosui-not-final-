@@ -2,8 +2,8 @@
 
 import { useMemo, useRef, useEffect, useState } from "react";
 import * as THREE from "three";
-import { useScene3DStore } from "@/lib/stores/scene3dStore";
-import { useRosSubscription } from "@/hooks/useRosSubscription";
+import { useScene3DStore } from "@/lib/panels/PanelStoreContext";
+import { useMessageSubscription } from "@/hooks/useMessageSubscription";
 import type {
   PointCloudTopicConfig,
   PointCloud2Message,
@@ -217,19 +217,26 @@ function parsePointCloud2(
 // ==================== Main Renderer ====================
 
 export function PointCloudRenderer({ config }: PointCloudRendererProps) {
-  const setPointCloud = useScene3DStore((state) => state.setPointCloud);
+  // Get the store hook (panel-scoped or global fallback)
+  const store = useScene3DStore();
+
+  const setPointCloud = store((state) => state.setPointCloud);
+  const source = store((state) => state.source);
+  const connectionName = store((state) => state.connectionName);
+
   const [parsedData, setParsedData] = useState<{
     positions: Float32Array;
     colors: Float32Array;
     pointCount: number;
   } | null>(null);
 
-  // Subscribe to the point cloud topic
-  const { data } = useRosSubscription<PointCloud2Message>(
+  // Subscribe to the point cloud topic using the unified hook
+  const { data } = useMessageSubscription<PointCloud2Message>(
     config.topic,
     config.messageType,
     {
-      connectionName: "primary",
+      source,
+      connectionName,
       throttleRate: config.throttleRate,
       priority: config.priority,
       enableDeduplication: false,

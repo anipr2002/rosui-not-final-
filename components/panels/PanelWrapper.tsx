@@ -132,6 +132,7 @@ export function PanelWrapper({
         open={settingsOpen}
         onOpenChange={setSettingsOpen}
         title={`${definition.title} Settings`}
+        size={definition.settingsDialogSize}
       >
         <div className="p-4">
           <SettingsComponent

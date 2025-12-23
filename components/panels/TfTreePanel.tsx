@@ -4,12 +4,22 @@
 "use client";
 
 import { useEffect, useCallback, useRef, useMemo } from "react";
-import { TfStoreProvider, useTfPanelStore } from "@/lib/panels/PanelStoreContext";
+import {
+  TfStoreProvider,
+  useTfPanelStore,
+} from "@/lib/panels/PanelStoreContext";
 import { useConnectionStore } from "@/lib/stores/connectionStore";
+import { usePlaybackStore } from "@/lib/stores/playbackStore";
 import { connectionManager } from "@/lib/connections/ConnectionManager";
 import type { PanelProps } from "@/lib/panels/types";
 import type { TfTreePanelSettings } from "./TfTreePanelSettings";
-import type { TfMessage, TfTransform, TfFrameRecord, TfLayoutNode, TfLayoutEdge } from "@/lib/tf/types";
+import type {
+  TfMessage,
+  TfTransform,
+  TfFrameRecord,
+  TfLayoutNode,
+  TfLayoutEdge,
+} from "@/lib/tf/types";
 import { GitBranch, AlertTriangle } from "lucide-react";
 
 // ==================== Inner Content Component ====================
@@ -40,6 +50,9 @@ function TfTreePanelContent({
   // Connection state (for live mode)
   const connectionState = useConnectionStore((s) => s.connectionState);
   const isConnected = source === "live" ? connectionState.isConnected : true;
+
+  // Playback engine (for playback mode)
+  const playbackEngine = usePlaybackStore((s) => s.engine);
 
   // Sync panel settings with store
   useEffect(() => {
@@ -144,7 +157,8 @@ function TfTreePanelContent({
         const levelIndex = levelCounts.get(depth) || 0;
         levelCounts.set(depth, levelIndex + 1);
 
-        const isStale = now - f.lastReceivedAtMs > (storeSettings.stalenessMs || 500);
+        const isStale =
+          now - f.lastReceivedAtMs > (storeSettings.stalenessMs || 500);
         if (isStale && !f.isStatic) {
           warnings.push(`Frame "${f.frame}" is stale`);
         }
@@ -227,6 +241,43 @@ function TfTreePanelContent({
     source,
     isConnected,
     connectionName,
+    storeSettings.tfTopics,
+    processTfMessage,
+    setSubscribed,
+  ]);
+
+  // Subscribe to TF topics (playback mode)
+  useEffect(() => {
+    if (source !== "playback" || !playbackEngine) return;
+
+    // Unsubscribe previous
+    subscriptionsRef.current.forEach((unsub) => unsub());
+    subscriptionsRef.current = [];
+
+    if (!storeSettings.tfTopics.length) {
+      setSubscribed(false);
+      return;
+    }
+
+    storeSettings.tfTopics.forEach((topic) => {
+      const isStatic = topic.includes("static");
+      const unsub = playbackEngine.subscribe(
+        topic,
+        "tf2_msgs/TFMessage",
+        (msg) => processTfMessage(msg, isStatic)
+      );
+      subscriptionsRef.current.push(unsub);
+    });
+
+    setSubscribed(true);
+
+    return () => {
+      subscriptionsRef.current.forEach((unsub) => unsub());
+      subscriptionsRef.current = [];
+    };
+  }, [
+    source,
+    playbackEngine,
     storeSettings.tfTopics,
     processTfMessage,
     setSubscribed,
@@ -352,5 +403,3 @@ export function TfTreePanel({
     </TfStoreProvider>
   );
 }
-
-

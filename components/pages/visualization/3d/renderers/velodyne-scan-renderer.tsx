@@ -2,8 +2,8 @@
 
 import { useMemo, useRef, useEffect, useState } from "react";
 import * as THREE from "three";
-import { useScene3DStore } from "@/lib/stores/scene3dStore";
-import { useRosSubscription } from "@/hooks/useRosSubscription";
+import { useScene3DStore } from "@/lib/panels/PanelStoreContext";
+import { useMessageSubscription } from "@/hooks/useMessageSubscription";
 import type {
   VelodyneScanTopicConfig,
   VelodyneScanMessage,
@@ -242,19 +242,26 @@ function parseVelodyneScan(
 // ==================== Main Renderer ====================
 
 export function VelodyneScanRenderer({ config }: VelodyneScanRendererProps) {
-  const setVelodyneScan = useScene3DStore((state) => state.setVelodyneScan);
+  // Get the store hook (panel-scoped or global fallback)
+  const store = useScene3DStore();
+
+  const setVelodyneScan = store((state) => state.setVelodyneScan);
+  const source = store((state) => state.source);
+  const connectionName = store((state) => state.connectionName);
+
   const [parsedData, setParsedData] = useState<{
     positions: Float32Array;
     colors: Float32Array;
     pointCount: number;
   } | null>(null);
 
-  // Subscribe to the velodyne scan topic
-  const { data } = useRosSubscription<VelodyneScanMessage>(
+  // Subscribe to the velodyne scan topic using the unified hook
+  const { data } = useMessageSubscription<VelodyneScanMessage>(
     config.topic,
     config.messageType,
     {
-      connectionName: "primary",
+      source,
+      connectionName,
       throttleRate: config.throttleRate,
       priority: config.priority,
       enableDeduplication: false,

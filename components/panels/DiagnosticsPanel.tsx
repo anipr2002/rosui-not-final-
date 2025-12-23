@@ -9,12 +9,19 @@ import {
   useDiagnosticsPanelStore,
 } from "@/lib/panels/PanelStoreContext";
 import { useConnectionStore } from "@/lib/stores/connectionStore";
+import { usePlaybackStore } from "@/lib/stores/playbackStore";
 import { connectionManager } from "@/lib/connections/ConnectionManager";
 import type { PanelProps } from "@/lib/panels/types";
 import type { DiagnosticsPanelSettings } from "./DiagnosticsPanelSettings";
 import type { DiagnosticStatus } from "@/components/pages/monitoring/diagnostics/types";
 import { DiagnosticLevel } from "@/components/pages/monitoring/diagnostics/types";
-import { Activity, CheckCircle2, AlertTriangle, XCircle, Clock } from "lucide-react";
+import {
+  Activity,
+  CheckCircle2,
+  AlertTriangle,
+  XCircle,
+  Clock,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // ==================== Inner Content Component ====================
@@ -45,6 +52,9 @@ function DiagnosticsPanelContent({
   // Connection state (for live mode)
   const connectionState = useConnectionStore((s) => s.connectionState);
   const isConnected = source === "live" ? connectionState.isConnected : true;
+
+  // Playback engine (for playback mode)
+  const playbackEngine = usePlaybackStore((s) => s.engine);
 
   // Sync panel settings with store
   useEffect(() => {
@@ -109,6 +119,43 @@ function DiagnosticsPanelContent({
     setSubscribed,
   ]);
 
+  // Subscribe to diagnostics topic (playback mode)
+  useEffect(() => {
+    if (source !== "playback" || !playbackEngine) return;
+
+    if (!storeSettings.topic) {
+      if (subscriptionRef.current) {
+        subscriptionRef.current();
+        subscriptionRef.current = null;
+        setSubscribed(false);
+      }
+      return;
+    }
+
+    const unsub = playbackEngine.subscribe(
+      storeSettings.topic,
+      "diagnostic_msgs/DiagnosticArray",
+      handleDiagnosticsMessage
+    );
+
+    subscriptionRef.current = unsub;
+    setSubscribed(true);
+
+    return () => {
+      if (subscriptionRef.current) {
+        subscriptionRef.current();
+        subscriptionRef.current = null;
+        setSubscribed(false);
+      }
+    };
+  }, [
+    source,
+    playbackEngine,
+    storeSettings.topic,
+    handleDiagnosticsMessage,
+    setSubscribed,
+  ]);
+
   // Get level counts
   const counts = getLevelCounts();
   const componentsList = Array.from(components.values()).filter(
@@ -121,11 +168,23 @@ function DiagnosticsPanelContent({
     <div className="relative w-full h-full min-h-[200px] flex flex-col">
       {/* Summary bar */}
       <div className="flex items-center gap-4 px-3 py-2 border-b bg-muted/30 text-xs">
-        <StatusBadge level={DiagnosticLevel.OK} count={counts[DiagnosticLevel.OK]} />
-        <StatusBadge level={DiagnosticLevel.WARN} count={counts[DiagnosticLevel.WARN]} />
-        <StatusBadge level={DiagnosticLevel.ERROR} count={counts[DiagnosticLevel.ERROR]} />
+        <StatusBadge
+          level={DiagnosticLevel.OK}
+          count={counts[DiagnosticLevel.OK]}
+        />
+        <StatusBadge
+          level={DiagnosticLevel.WARN}
+          count={counts[DiagnosticLevel.WARN]}
+        />
+        <StatusBadge
+          level={DiagnosticLevel.ERROR}
+          count={counts[DiagnosticLevel.ERROR]}
+        />
         {storeSettings.showStale && (
-          <StatusBadge level={DiagnosticLevel.STALE} count={counts[DiagnosticLevel.STALE]} />
+          <StatusBadge
+            level={DiagnosticLevel.STALE}
+            count={counts[DiagnosticLevel.STALE]}
+          />
         )}
       </div>
 
@@ -212,7 +271,9 @@ function ComponentRow({ component }: ComponentRowProps) {
         component.level === DiagnosticLevel.WARN && "bg-amber-500/5"
       )}
     >
-      <div className={levelStyles[component.level]}>{levelIcons[component.level]}</div>
+      <div className={levelStyles[component.level]}>
+        {levelIcons[component.level]}
+      </div>
       <div className="flex-1 min-w-0">
         <div className="text-sm font-medium truncate">{component.name}</div>
         {component.hardware_id && (
@@ -246,5 +307,3 @@ export function DiagnosticsPanel({
     </DiagnosticsStoreProvider>
   );
 }
-
-

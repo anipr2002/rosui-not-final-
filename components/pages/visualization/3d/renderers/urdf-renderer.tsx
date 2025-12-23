@@ -6,7 +6,7 @@ import { useThree, useFrame } from "@react-three/fiber";
 import URDFLoader from "urdf-loader";
 import { STLLoader, ColladaLoader } from "three-stdlib";
 import type { URDFLayerConfig } from "@/lib/3d/types";
-import { useScene3DStore } from "@/lib/stores/scene3dStore";
+import { useScene3DStore } from "@/lib/panels/PanelStoreContext";
 import { connectionManager } from "@/lib/connections/ConnectionManager";
 
 interface URDFRendererProps {
@@ -96,7 +96,10 @@ function URDFModel({ config }: URDFRendererProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [robotLoaded, setRobotLoaded] = useState(false); // Track when robot is ready for JointState
-  const transforms = useScene3DStore((state) => state.transforms);
+
+  // Get the store hook (panel-scoped or global fallback)
+  const store = useScene3DStore();
+  const transforms = store((state) => state.transforms);
 
   // Add group to scene
   useEffect(() => {

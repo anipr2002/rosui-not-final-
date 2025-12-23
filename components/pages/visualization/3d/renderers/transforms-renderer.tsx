@@ -3,7 +3,7 @@
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { Text } from "@react-three/drei";
-import { useScene3DStore } from "@/lib/stores/scene3dStore";
+import { useScene3DStore } from "@/lib/panels/PanelStoreContext";
 import type { TransformTopicConfig, FrameTransform } from "@/lib/3d/types";
 
 interface TransformsRendererProps {
@@ -69,10 +69,11 @@ function FrameAxes({
 // ==================== Transforms Renderer ====================
 
 export function TransformsRenderer({ config }: TransformsRendererProps) {
-  const transforms = useScene3DStore((state) => state.transforms);
-  const displayFrame = useScene3DStore(
-    (state) => state.settings.frame.displayFrame
-  );
+  // Get the store hook (panel-scoped or global fallback)
+  const store = useScene3DStore();
+
+  const transforms = store((state) => state.transforms);
+  const displayFrame = store((state) => state.settings.frame.displayFrame);
 
   // Filter transforms to show
   const visibleTransforms = useMemo(() => {

@@ -4,8 +4,12 @@
 "use client";
 
 import { useEffect, useCallback, useRef } from "react";
-import { ImageStoreProvider, useImagePanelStore } from "@/lib/panels/PanelStoreContext";
+import {
+  ImageStoreProvider,
+  useImagePanelStore,
+} from "@/lib/panels/PanelStoreContext";
 import { useConnectionStore } from "@/lib/stores/connectionStore";
+import { usePlaybackStore } from "@/lib/stores/playbackStore";
 import { connectionManager } from "@/lib/connections/ConnectionManager";
 import type { PanelProps } from "@/lib/panels/types";
 import type { ImagePanelSettings } from "./ImagePanelSettings";
@@ -49,6 +53,9 @@ function ImagePanelContent({
   const connectionState = useConnectionStore((s) => s.connectionState);
   const isConnected = source === "live" ? connectionState.isConnected : true;
 
+  // Playback engine (for playback mode)
+  const playbackEngine = usePlaybackStore((s) => s.engine);
+
   // Sync panel settings with store
   useEffect(() => {
     setSettings({
@@ -64,7 +71,10 @@ function ImagePanelContent({
   const handleImageMessage = useCallback(
     (message: unknown) => {
       const msg = message as {
-        header?: { stamp?: { sec: number; nanosec: number }; frame_id?: string };
+        header?: {
+          stamp?: { sec: number; nanosec: number };
+          frame_id?: string;
+        };
         width?: number;
         height?: number;
         encoding?: string;
@@ -74,9 +84,10 @@ function ImagePanelContent({
 
       // Handle compressed image
       if (msg.format && msg.data) {
-        const base64 = typeof msg.data === "string" 
-          ? msg.data 
-          : btoa(String.fromCharCode(...(msg.data as number[])));
+        const base64 =
+          typeof msg.data === "string"
+            ? msg.data
+            : btoa(String.fromCharCode(...(msg.data as number[])));
         const dataUrl = `data:image/${msg.format};base64,${base64}`;
         setImageDataUrl(dataUrl);
         recordFrame();
@@ -96,7 +107,9 @@ function ImagePanelContent({
 
         try {
           const imageData = ctx.createImageData(msg.width, msg.height);
-          const data = Array.isArray(msg.data) ? new Uint8Array(msg.data) : msg.data as Uint8Array;
+          const data = Array.isArray(msg.data)
+            ? new Uint8Array(msg.data)
+            : (msg.data as Uint8Array);
 
           // Handle different encodings
           if (msg.encoding === "rgb8" || msg.encoding === "8UC3") {
@@ -130,7 +143,9 @@ function ImagePanelContent({
           console.error("Failed to process image:", error);
         }
 
-        const dataArray = Array.isArray(msg.data) ? new Uint8Array(msg.data) : msg.data as Uint8Array;
+        const dataArray = Array.isArray(msg.data)
+          ? new Uint8Array(msg.data)
+          : (msg.data as Uint8Array);
         setMetadata({
           width: msg.width,
           height: msg.height,
@@ -196,14 +211,57 @@ function ImagePanelContent({
     setSubscribed,
   ]);
 
+  // Subscribe to image topic (playback mode)
+  useEffect(() => {
+    if (source !== "playback" || !playbackEngine) return;
+
+    if (!storeSettings.imageTopic) {
+      if (subscriptionRef.current) {
+        subscriptionRef.current();
+        subscriptionRef.current = null;
+        setSubscribed(false);
+      }
+      return;
+    }
+
+    // Determine message type from topic name
+    const messageType = storeSettings.imageTopic.includes("compressed")
+      ? "sensor_msgs/CompressedImage"
+      : "sensor_msgs/Image";
+
+    const unsubscribe = playbackEngine.subscribe(
+      storeSettings.imageTopic,
+      messageType,
+      handleImageMessage
+    );
+
+    subscriptionRef.current = unsubscribe;
+    setSubscribed(true);
+
+    return () => {
+      if (subscriptionRef.current) {
+        subscriptionRef.current();
+        subscriptionRef.current = null;
+        setSubscribed(false);
+      }
+    };
+  }, [
+    source,
+    playbackEngine,
+    storeSettings.imageTopic,
+    handleImageMessage,
+    setSubscribed,
+  ]);
+
   // Calculate transform styles
   const getImageStyle = () => {
     const transforms: string[] = [];
-    
+
     if (storeSettings.flipHorizontal) transforms.push("scaleX(-1)");
     if (storeSettings.flipVertical) transforms.push("scaleY(-1)");
-    if (storeSettings.rotation) transforms.push(`rotate(${storeSettings.rotation}deg)`);
-    
+    if (storeSettings.rotation)
+      transforms.push(`rotate(${storeSettings.rotation}deg)`);
+
     transforms.push(`scale(${zoom})`);
     transforms.push(`translate(${panX}px, ${panY}px)`);
 
@@ -272,7 +330,8 @@ function ImagePanelContent({
       {/* Info overlay */}
       {settings.showInspector && metadata && (
         <div className="absolute top-2 left-2 bg-black/70 text-white px-2 py-1 rounded text-xs font-mono">
-          {metadata.width}×{metadata.height} | {metadata.encoding} | {metadata.frameRate.toFixed(1)} fps
+          {metadata.width}×{metadata.height} | {metadata.encoding} |{" "}
+          {metadata.frameRate.toFixed(1)} fps
         </div>
       )}
 
@@ -283,11 +342,14 @@ function ImagePanelContent({
         </div>
       )}
 
-      {source === "live" && isConnected && !isSubscribed && storeSettings.imageTopic && (
-        <div className="absolute top-2 right-2 bg-blue-500/90 text-white px-2 py-1 rounded text-xs font-medium">
-          Subscribing...
-        </div>
-      )}
+      {source === "live" &&
+        isConnected &&
+        !isSubscribed &&
+        storeSettings.imageTopic && (
+          <div className="absolute top-2 right-2 bg-blue-500/90 text-white px-2 py-1 rounded text-xs font-medium">
+            Subscribing...
+          </div>
+        )}
     </div>
   );
 }
@@ -310,4 +372,3 @@ export function ImagePanel({
     </ImageStoreProvider>
   );
 }
-

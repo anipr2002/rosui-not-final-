@@ -19,6 +19,7 @@ import {
   usePlotPanelStore,
 } from "@/lib/panels/PanelStoreContext";
 import { useConnectionStore } from "@/lib/stores/connectionStore";
+import { usePlaybackStore } from "@/lib/stores/playbackStore";
 import { connectionManager } from "@/lib/connections/ConnectionManager";
 import { getValueByPath } from "@/lib/stores/createPlotStore";
 import type { PanelProps } from "@/lib/panels/types";
@@ -69,6 +70,9 @@ function PlotPanelContent({
   // Connection state (for live mode)
   const connectionState = useConnectionStore((s) => s.connectionState);
   const isConnected = source === "live" ? connectionState.isConnected : true;
+
+  // Playback engine (for playback mode)
+  const playbackEngine = usePlaybackStore((s) => s.engine);
 
   // Sync panel settings with store
   useEffect(() => {
@@ -181,6 +185,39 @@ function PlotPanelContent({
     createMessageHandler,
     setSubscribed,
   ]);
+
+  // Subscribe to topics for all enabled series (playback mode)
+  useEffect(() => {
+    if (source !== "playback" || !playbackEngine) {
+      return;
+    }
+
+    const enabledSeries = series.filter((s) => s.enabled);
+
+    // Unsubscribe from removed/disabled series
+    subscriptionsRef.current.forEach((unsub, id) => {
+      if (!enabledSeries.find((s) => s.id === id)) {
+        unsub();
+        subscriptionsRef.current.delete(id);
+      }
+    });
+
+    // Subscribe to new series via PlaybackEngine
+    enabledSeries.forEach((s) => {
+      if (!subscriptionsRef.current.has(s.id)) {
+        const handler = createMessageHandler(s.id, s.fieldPath);
+        const unsub = playbackEngine.subscribe(s.topic, s.messageType, handler);
+        subscriptionsRef.current.set(s.id, unsub);
+      }
+    });
+
+    setSubscribed(subscriptionsRef.current.size > 0);
+
+    return () => {
+      subscriptionsRef.current.forEach((unsub) => unsub());
+      subscriptionsRef.current.clear();
+    };
+  }, [source, playbackEngine, series, createMessageHandler, setSubscribed]);
 
   // Build ECharts options
   const chartOptions = useMemo(() => {
@@ -382,4 +419,3 @@ export function PlotPanel({
     </PlotStoreProvider>
   );
 }
-
