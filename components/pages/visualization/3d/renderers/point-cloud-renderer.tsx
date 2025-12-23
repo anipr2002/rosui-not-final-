@@ -4,6 +4,7 @@ import { useMemo, useRef, useEffect, useState } from "react";
 import * as THREE from "three";
 import { useScene3DStore } from "@/lib/panels/PanelStoreContext";
 import { useMessageSubscription } from "@/hooks/useMessageSubscription";
+import { useThrottledInvalidate } from "@/lib/3d/useThrottledInvalidate";
 import type {
   PointCloudTopicConfig,
   PointCloud2Message,
@@ -224,6 +225,9 @@ export function PointCloudRenderer({ config }: PointCloudRendererProps) {
   const source = store((state) => state.source);
   const connectionName = store((state) => state.connectionName);
 
+  // Throttled invalidation for manual frame control (30fps max)
+  const throttledInvalidate = useThrottledInvalidate(33);
+
   const [parsedData, setParsedData] = useState<{
     positions: Float32Array;
     colors: Float32Array;
@@ -261,8 +265,18 @@ export function PointCloudRenderer({ config }: PointCloudRendererProps) {
         colors: parsed.colors,
         pointCount: parsed.pointCount,
       });
+
+      // Trigger throttled re-render
+      throttledInvalidate();
     }
-  }, [data, config.colorField, config.maxPoints, config.topic, setPointCloud]);
+  }, [
+    data,
+    config.colorField,
+    config.maxPoints,
+    config.topic,
+    setPointCloud,
+    throttledInvalidate,
+  ]);
 
   if (!parsedData) {
     return null;

@@ -37,6 +37,11 @@ export class PlaybackEngine {
   private lastFrameTime: number = 0;
   private topics: TopicInfo[] = [];
 
+  // Frame rate limiting for performance
+  private lastEmitTime: number = 0;
+  private targetFrameRate: number = 30; // fps
+  private minFrameInterval: number = 1000 / 30; // ~33ms
+
   // Time boundaries in nanoseconds
   private startTimeNs: bigint = BigInt(0);
   private endTimeNs: bigint = BigInt(0);
@@ -120,11 +125,13 @@ export class PlaybackEngine {
       endTime: result.endTime,
       topicsCount: result.topics?.length,
     });
-    
+
     // Log detailed topic info including message counts
     console.log("[PlaybackEngine] Topics with message counts:");
     result.topics?.forEach((t) => {
-      console.log(`  - ${t.topic}: ${t.messageCount} messages (${t.messageType})`);
+      console.log(
+        `  - ${t.topic}: ${t.messageCount} messages (${t.messageType})`
+      );
     });
 
     // Convert string back to bigint
@@ -286,8 +293,15 @@ export class PlaybackEngine {
       }
     }
 
-    // Emit messages for current time
-    this.emitAllCurrentMessages();
+    // Frame rate limiting: only emit messages at target frame rate
+    // This reduces worker calls and main thread work
+    const timeSinceLastEmit = now - this.lastEmitTime;
+    if (timeSinceLastEmit >= this.minFrameInterval) {
+      this.lastEmitTime = now;
+      this.emitAllCurrentMessages();
+    }
+
+    // Always notify state changes for timeline UI responsiveness
     this.notifyStateChange();
 
     this.animationFrameId = requestAnimationFrame(this.tick);
@@ -295,6 +309,7 @@ export class PlaybackEngine {
 
   // ==================== Message Emission ====================
 
+  // Keep single message emission for initial subscription loads
   private async emitCurrentMessage(topic: string): Promise<void> {
     if (!this.processor) return;
 
@@ -318,9 +333,36 @@ export class PlaybackEngine {
     }
   }
 
+  // Batch fetch all subscribed topic messages in a single worker call
   private async emitAllCurrentMessages(): Promise<void> {
+    if (!this.processor) return;
+
     const topics = Array.from(this.subscriptions.keys());
-    await Promise.all(topics.map((topic) => this.emitCurrentMessage(topic)));
+    if (topics.length === 0) return;
+
+    const timeNs =
+      this.startTimeNs +
+      BigInt(Math.floor(this.state.currentTime * 1_000_000_000));
+
+    try {
+      // Single batch call to worker - reduces N round-trips to 1
+      const messages = await this.processor.getMessagesAtTimeBatch(
+        topics,
+        timeNs.toString()
+      );
+
+      // Distribute messages to subscribers
+      for (const [topic, message] of Object.entries(messages)) {
+        if (message) {
+          const callbacks = this.subscriptions.get(topic);
+          callbacks?.forEach((cb) => cb(message.data));
+        }
+      }
+    } catch (error) {
+      console.error("Error in batch message emission:", error);
+      // Fallback to individual fetches if batch fails
+      await Promise.all(topics.map((topic) => this.emitCurrentMessage(topic)));
+    }
   }
 
   // ==================== State Management ====================

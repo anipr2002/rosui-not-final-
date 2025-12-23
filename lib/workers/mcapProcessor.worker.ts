@@ -290,21 +290,9 @@ class McapProcessor {
     const timeNsBigint = typeof timeNs === "string" ? BigInt(timeNs) : timeNs;
     const index = this.messageIndex.get(topic);
 
-    console.log(
-      `[McapProcessor] getMessageAtTime called for topic: ${topic}, timeNs: ${timeNsBigint}, indexLength: ${index?.length ?? 0}`
-    );
-
     if (!index || index.length === 0) {
-      console.log(`[McapProcessor] No messages indexed for topic: ${topic}`);
       return null;
     }
-
-    // Log first and last message timestamps for this topic
-    const firstTs = index[0].timestamp;
-    const lastTs = index[index.length - 1].timestamp;
-    console.log(
-      `[McapProcessor] Topic ${topic} timestamp range: first=${firstTs}, last=${lastTs}, requested=${timeNsBigint}`
-    );
 
     // Binary search for closest message <= timeNs
     let left = 0;
@@ -321,14 +309,9 @@ class McapProcessor {
       }
     }
 
-    console.log(`[McapProcessor] Binary search result index: ${result}`);
-
     // If result is -1, the requested time is before the first message for this topic
     // In this case, return the first message instead of null (better UX for field discovery)
     if (result === -1) {
-      console.log(
-        `[McapProcessor] Requested time is before first message, using first message instead`
-      );
       result = 0;
     }
 
@@ -339,14 +322,76 @@ class McapProcessor {
         index[result].timestamp
       );
 
-      console.log(
-        `[McapProcessor] getMessagesInRange returned ${messages.length} messages`
-      );
       return messages[0] ?? null;
     } catch (error) {
       console.error(`[McapProcessor] Error in getMessagesInRange:`, error);
       return null;
     }
+  }
+
+  /**
+   * Batch fetch messages for multiple topics at a given time.
+   * This is a performance optimization to reduce worker round-trips from N to 1.
+   * @param topics Array of topic names to fetch
+   * @param timeNs Time in nanoseconds (string for Comlink transfer)
+   * @returns Object mapping topic names to their messages (or null if no message)
+   */
+  async getMessagesAtTimeBatch(
+    topics: string[],
+    timeNs: string | bigint
+  ): Promise<Record<string, { timestamp: string; data: unknown } | null>> {
+    const timeNsBigint = typeof timeNs === "string" ? BigInt(timeNs) : timeNs;
+    const results: Record<string, { timestamp: string; data: unknown } | null> =
+      {};
+
+    // Process all topics in parallel
+    await Promise.all(
+      topics.map(async (topic) => {
+        const index = this.messageIndex.get(topic);
+
+        if (!index || index.length === 0) {
+          results[topic] = null;
+          return;
+        }
+
+        // Binary search for closest message <= timeNs
+        let left = 0;
+        let right = index.length - 1;
+        let resultIdx = -1;
+
+        while (left <= right) {
+          const mid = Math.floor((left + right) / 2);
+          if (index[mid].timestamp <= timeNsBigint) {
+            resultIdx = mid;
+            left = mid + 1;
+          } else {
+            right = mid - 1;
+          }
+        }
+
+        // If result is -1, use first message
+        if (resultIdx === -1) {
+          resultIdx = 0;
+        }
+
+        try {
+          const messages = await this.getMessagesInRange(
+            topic,
+            index[resultIdx].timestamp,
+            index[resultIdx].timestamp
+          );
+          results[topic] = messages[0] ?? null;
+        } catch (error) {
+          console.error(
+            `[McapProcessor] Error fetching batch message for ${topic}:`,
+            error
+          );
+          results[topic] = null;
+        }
+      })
+    );
+
+    return results;
   }
 
   getTopics(): TopicInfo[] {

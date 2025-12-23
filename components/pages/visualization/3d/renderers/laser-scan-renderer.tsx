@@ -2,9 +2,9 @@
 
 import { useMemo, useRef, useEffect } from "react";
 import * as THREE from "three";
-import { useFrame } from "@react-three/fiber";
 import { useScene3DStore } from "@/lib/panels/PanelStoreContext";
 import { useMessageSubscription } from "@/hooks/useMessageSubscription";
+import { useThrottledInvalidate } from "@/lib/3d/useThrottledInvalidate";
 import type { LaserScanTopicConfig, LaserScanMessage } from "@/lib/3d/types";
 
 interface LaserScanRendererProps {
@@ -164,6 +164,9 @@ export function LaserScanRenderer({ config }: LaserScanRendererProps) {
   const source = store((state) => state.source);
   const connectionName = store((state) => state.connectionName);
 
+  // Throttled invalidation for manual frame control (30fps max)
+  const throttledInvalidate = useThrottledInvalidate(33);
+
   // Subscribe to the laser scan topic using the unified hook
   const { data } = useMessageSubscription<LaserScanMessage>(
     config.topic,
@@ -205,7 +208,7 @@ export function LaserScanRenderer({ config }: LaserScanRendererProps) {
     };
   }, [parsedData, config]);
 
-  // Update store
+  // Update store and trigger re-render
   useEffect(() => {
     if (parsedData && data) {
       setLaserScan(config.topic, {
@@ -216,8 +219,11 @@ export function LaserScanRenderer({ config }: LaserScanRendererProps) {
         intensities: parsedData.intensities,
         ranges: parsedData.ranges,
       });
+
+      // Trigger throttled re-render
+      throttledInvalidate();
     }
-  }, [parsedData, data, config.topic, setLaserScan]);
+  }, [parsedData, data, config.topic, setLaserScan, throttledInvalidate]);
 
   if (!coloredData) {
     return null;

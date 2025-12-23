@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { Text } from "@react-three/drei";
 import { useScene3DStore } from "@/lib/panels/PanelStoreContext";
 import { useMessageSubscription } from "@/hooks/useMessageSubscription";
+import { useThrottledInvalidate } from "@/lib/3d/useThrottledInvalidate";
 import type {
   MarkerTopicConfig,
   MarkerMessage,
@@ -419,6 +420,9 @@ export function MarkerRenderer({ config }: MarkerRendererProps) {
   const source = store((state) => state.source);
   const connectionName = store((state) => state.connectionName);
 
+  // Throttled invalidation for manual frame control (30fps max)
+  const throttledInvalidate = useThrottledInvalidate(33);
+
   // Determine if subscribing to Marker or MarkerArray
   const isMarkerArray = config.messageType.includes("MarkerArray");
 
@@ -477,7 +481,10 @@ export function MarkerRenderer({ config }: MarkerRendererProps) {
 
       return updated;
     });
-  }, [data, isMarkerArray, config.namespaceFilter]);
+
+    // Trigger throttled re-render
+    throttledInvalidate();
+  }, [data, isMarkerArray, config.namespaceFilter, throttledInvalidate]);
 
   // Convert map to array for rendering
   const markerArray = useMemo(() => Array.from(markers.values()), [markers]);

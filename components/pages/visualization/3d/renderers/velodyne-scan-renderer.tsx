@@ -4,6 +4,7 @@ import { useMemo, useRef, useEffect, useState } from "react";
 import * as THREE from "three";
 import { useScene3DStore } from "@/lib/panels/PanelStoreContext";
 import { useMessageSubscription } from "@/hooks/useMessageSubscription";
+import { useThrottledInvalidate } from "@/lib/3d/useThrottledInvalidate";
 import type {
   VelodyneScanTopicConfig,
   VelodyneScanMessage,
@@ -249,6 +250,9 @@ export function VelodyneScanRenderer({ config }: VelodyneScanRendererProps) {
   const source = store((state) => state.source);
   const connectionName = store((state) => state.connectionName);
 
+  // Throttled invalidation for manual frame control (30fps max)
+  const throttledInvalidate = useThrottledInvalidate(33);
+
   const [parsedData, setParsedData] = useState<{
     positions: Float32Array;
     colors: Float32Array;
@@ -316,8 +320,11 @@ export function VelodyneScanRenderer({ config }: VelodyneScanRendererProps) {
           pointCount: parsed.pointCount,
         });
       }
+
+      // Trigger throttled re-render
+      throttledInvalidate();
     }
-  }, [data, config, setVelodyneScan]);
+  }, [data, config, setVelodyneScan, throttledInvalidate]);
 
   if (!parsedData) {
     return null;

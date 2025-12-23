@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useRef, useEffect, useState, useCallback } from "react";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useThree } from "@react-three/fiber";
 import {
   OrbitControls,
   Grid,
@@ -62,10 +62,16 @@ function isMarkerConfig(config: TopicConfig): config is MarkerTopicConfig {
 function SceneContent() {
   // Get the store hook (panel-scoped or global fallback)
   const store = useScene3DStore();
+  const { invalidate } = useThree();
 
   const settings = store((state) => state.settings);
   const topicConfigs = store((state) => state.topicConfigs);
   const urdfLayers = store((state) => state.urdfLayers);
+
+  // Force render on mount and settings change
+  useEffect(() => {
+    invalidate();
+  }, [invalidate, settings]);
 
   // Get enabled topics by type with proper type narrowing
   const allConfigs = Array.from(topicConfigs.values());
@@ -155,7 +161,7 @@ function SceneContent() {
           <URDFRenderer key={layer.id} config={layer} />
         ))}
 
-      {/* Camera Controls - configured for Z-up */}
+      {/* Camera Controls - configured for Z-up, triggers invalidation on change */}
       <OrbitControls
         makeDefault
         enableDamping
