@@ -23,3 +23,8 @@ export const diagnosticsPanelDefinition: PanelDefinition<DiagnosticsPanelSetting
 };
 
 
+
+
+
+
+

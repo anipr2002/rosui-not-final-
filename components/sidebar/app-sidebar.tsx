@@ -94,11 +94,6 @@ const sidebarData = {
       icon: liveDashboardIcon,
     },
     {
-      title: "Mosaic Prototype",
-      url: "/dashboard/mosaic",
-      icon: liveDashboardIcon,
-    },
-    {
       title: "ROSBAG",
       url: "#",
       icon: rosbagIcon,
@@ -117,7 +112,7 @@ const sidebarData = {
         },
         {
           title: "Panel Viewer",
-          url: "/rosbag/panels",
+          url: "/dashboard/playback",
         },
       ],
     },

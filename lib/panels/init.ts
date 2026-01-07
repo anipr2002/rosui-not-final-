@@ -11,6 +11,7 @@ import { logsPanelDefinition } from "./definitions/logs";
 import { diagnosticsPanelDefinition } from "./definitions/diagnostics";
 import { lifecyclePanelDefinition } from "./definitions/lifecycle";
 import { rqtGraphPanelDefinition } from "./definitions/rqtGraph";
+import { gaugePanelDefinition } from "./definitions/gauge";
 
 // Flag to prevent double initialization
 let initialized = false;
@@ -34,6 +35,7 @@ export function initializePanelRegistry(): void {
   panelRegistry.register(diagnosticsPanelDefinition);
   panelRegistry.register(lifecyclePanelDefinition);
   panelRegistry.register(rqtGraphPanelDefinition);
+  panelRegistry.register(gaugePanelDefinition);
 
   initialized = true;
 }

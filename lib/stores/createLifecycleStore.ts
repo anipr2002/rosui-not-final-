@@ -20,6 +20,7 @@ export interface LifecycleState {
   stateSpans: Map<string, StateSpan[]>;
   settings: LifecycleSettings;
   isSubscribed: boolean;
+  latestRosTime: number | null; // Latest ROS timestamp in ms from incoming messages
 }
 
 // Actions interface
@@ -84,6 +85,7 @@ export function createLifecycleStore(): LifecycleStoreType {
     stateSpans: new Map(),
     settings: DEFAULT_SETTINGS,
     isSubscribed: false,
+    latestRosTime: null,
 
     // Actions
     addSeries: (series) => {
@@ -143,9 +145,15 @@ export function createLifecycleStore(): LifecycleStoreType {
         const stateSpansMap = new Map(state.stateSpans);
         stateSpansMap.set(seriesId, spans);
 
+        // Update latest ROS time
+        const newLatestRosTime = state.latestRosTime === null 
+          ? event.timestamp 
+          : Math.max(state.latestRosTime, event.timestamp);
+
         return {
           transitions: transitionsMap,
           stateSpans: stateSpansMap,
+          latestRosTime: newLatestRosTime,
         };
       });
     },
@@ -196,9 +204,15 @@ export function createLifecycleStore(): LifecycleStoreType {
         stateSpans: new Map(),
         settings: DEFAULT_SETTINGS,
         isSubscribed: false,
+        latestRosTime: null,
       });
     },
   }));
 }
+
+
+
+
+
 
 

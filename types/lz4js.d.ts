@@ -57,4 +57,3 @@ declare module "lz4js" {
    */
   export function decompressBound(src: Uint8Array | number[]): number;
 }
-

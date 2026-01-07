@@ -439,6 +439,7 @@ class McapProcessor {
         return this.decodeCDR(data);
 
       case "json":
+      case "jsonschema":
         try {
           const text = new TextDecoder().decode(data);
           return JSON.parse(text);

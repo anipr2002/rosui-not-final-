@@ -63,6 +63,7 @@ function SceneContent() {
   // Get the store hook (panel-scoped or global fallback)
   const store = useScene3DStore();
   const { invalidate } = useThree();
+  const controlsRef = useRef<any>(null);
 
   const settings = store((state) => state.settings);
   const topicConfigs = store((state) => state.topicConfigs);
@@ -97,13 +98,14 @@ function SceneContent() {
 
   return (
     <>
+      <AdaptivePerformance controlsRef={controlsRef} />
       {/* Lighting */}
       <ambientLight intensity={0.5} />
       <directionalLight position={[10, 10, 10]} intensity={1} />
 
       {/* Coordinate Axes */}
       {settings.scene.showAxes && (
-        <primitive object={new THREE.AxesHelper(5)} />
+        <axesHelper args={[5]} />
       )}
 
       {/* Ground Grid - rotated for Z-up convention */}
@@ -163,6 +165,7 @@ function SceneContent() {
 
       {/* Camera Controls - configured for Z-up, triggers invalidation on change */}
       <OrbitControls
+        ref={controlsRef}
         makeDefault
         enableDamping
         dampingFactor={0.1}
@@ -180,6 +183,38 @@ function SceneContent() {
       </GizmoHelper>
     </>
   );
+}
+
+function AdaptivePerformance({
+  controlsRef,
+}: {
+  controlsRef: React.RefObject<any>;
+}) {
+  const regress = useThree((state) => state.performance.regress);
+  const current = useThree((state) => state.performance.current);
+  const setDpr = useThree((state) => state.setDpr);
+  const gl = useThree((state) => state.gl);
+
+  // Scale DPR based on performance regression factor during movement
+  useEffect(() => {
+    // Guard: only apply DPR scaling for renderers that support pixel ratio (WebGLRenderer).
+    // This avoids crashing in environments where a renderer/context doesn't expose expected limits.
+    if (!gl || typeof (gl as any).setPixelRatio !== "function") return;
+    const base = Math.min(window.devicePixelRatio || 1, 2);
+    const next = Math.max(0.5, Math.min(2, base * current));
+    setDpr(next);
+  }, [current, setDpr]);
+
+  // Regress quality while controls are actively changing
+  useEffect(() => {
+    const controls = controlsRef.current;
+    if (!controls?.addEventListener) return;
+    const onChange = () => regress();
+    controls.addEventListener("change", onChange);
+    return () => controls.removeEventListener("change", onChange);
+  }, [controlsRef, regress]);
+
+  return null;
 }
 
 // ==================== Loading Fallback ====================
@@ -274,6 +309,7 @@ export function Scene3DCanvas() {
             onCreated={handleCreated}
             frameloop="demand"
             dpr={[1, 2]}
+            performance={{ min: 0.5, debounce: 200 }}
           >
             <color
               attach="background"

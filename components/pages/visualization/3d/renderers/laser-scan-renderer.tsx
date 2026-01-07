@@ -113,6 +113,11 @@ function parseLaserScan(msg: LaserScanMessage): {
   intensities: Float32Array;
   ranges: Float32Array;
 } | null {
+  // Validate message structure
+  if (!msg || !msg.ranges || !Array.isArray(msg.ranges) || msg.ranges.length === 0) {
+    return null;
+  }
+  
   const numPoints = msg.ranges.length;
   const points = new Float32Array(numPoints * 3);
   const intensities = new Float32Array(numPoints);

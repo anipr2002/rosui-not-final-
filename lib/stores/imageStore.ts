@@ -142,7 +142,11 @@ interface ImageStore {
   reset: () => void;
 }
 
-export const useImageStore = create<ImageStore>((set, get) => ({
+// Internal counters to avoid per-frame Zustand updates (hot path)
+let fpsWindowStart = 0;
+let fpsFrameCount = 0;
+
+export const useImageStore = create<ImageStore>((set) => ({
   // Initial state
   settings: DEFAULT_IMAGE_SETTINGS,
   metadata: null,
@@ -182,19 +186,25 @@ export const useImageStore = create<ImageStore>((set, get) => ({
 
   recordFrame: () => {
     const now = Date.now();
-    const state = get();
-    const elapsed = now - state.lastFrameTime;
+    if (fpsWindowStart === 0) {
+      fpsWindowStart = now;
+      fpsFrameCount = 0;
+    }
 
+    fpsFrameCount += 1;
+    const elapsed = now - fpsWindowStart;
+
+    // Only update store ~1Hz to avoid per-frame re-renders
     if (elapsed >= 1000) {
-      // Update frame rate every second
-      const frameRate = state.frameCount / (elapsed / 1000);
+      const frameRate = fpsFrameCount / (elapsed / 1000);
+      fpsWindowStart = now;
+      fpsFrameCount = 0;
+
       set((s) => ({
         metadata: s.metadata ? { ...s.metadata, frameRate } : null,
         lastFrameTime: now,
-        frameCount: 1,
+        frameCount: 0,
       }));
-    } else {
-      set((s) => ({ frameCount: s.frameCount + 1 }));
     }
   },
 

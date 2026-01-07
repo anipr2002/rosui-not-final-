@@ -35,12 +35,13 @@ function LifecyclePanelContent({
   const stateSpans = store((s) => s.stateSpans);
   const storeSettings = store((s) => s.settings);
   const updateSettings = store((s) => s.updateSettings);
+  const latestRosTime = store((s) => s.latestRosTime);
 
   const enabledSeries = series.filter((s) => s.enabled);
   const hasData = enabledSeries.length > 0;
 
-  // Get current time range
-  const now = Date.now();
+  // Get current time range - use latest ROS time if available
+  const now = latestRosTime ?? Date.now();
   const windowMs = storeSettings.xAxis.rangeSeconds * 1000;
   const startTime = now - windowMs;
 
@@ -119,8 +120,8 @@ function LifecyclePanelContent({
 
           {/* Time axis */}
           <div className="flex justify-between text-xs text-muted-foreground">
-            <span>-{storeSettings.xAxis.rangeSeconds}s</span>
-            <span>now</span>
+            <span>{new Date(startTime).toLocaleTimeString()}</span>
+            <span>{new Date(now).toLocaleTimeString()}</span>
           </div>
         </div>
       ) : (

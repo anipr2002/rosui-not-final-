@@ -19,11 +19,13 @@ export function StateTransitionsChart() {
   const series = useLifecycleStore((s) => s.series);
   const stateSpans = useLifecycleStore((s) => s.stateSpans);
   const settings = useLifecycleStore((s) => s.settings);
+  const latestRosTime = useLifecycleStore((s) => s.latestRosTime);
 
   // Build chart data from state spans
   const chartData = useMemo(() => {
     const enabledSeries = series.filter((s) => s.enabled);
-    const now = Date.now();
+    // Use latest ROS time if available, otherwise fall back to system time
+    const now = latestRosTime ?? Date.now();
     const timeRange = settings.xAxis.rangeSeconds * 1000;
     const minTime = now - timeRange;
 
@@ -50,9 +52,9 @@ export function StateTransitionsChart() {
         // Clamp start to the visible window
         const visibleStart = Math.max(spanStart, minTime);
 
-        // Convert to seconds relative to "now"
-        const startSec = (visibleStart - now) / 1000;
-        const endSec = (spanEnd - now) / 1000;
+        // Use actual timestamps (in milliseconds) instead of relative seconds
+        const startTime = visibleStart;
+        const endTime = spanEnd;
 
         // Get the state to display based on series configuration
         const displayState =
@@ -64,7 +66,7 @@ export function StateTransitionsChart() {
 
         data.push({
           name: getStateLabel(displayState),
-          value: [seriesIndex, startSec, endSec, displayState],
+          value: [seriesIndex, startTime, endTime, displayState],
           itemStyle: {
             color: getStateColor(displayState),
           },
@@ -72,12 +74,12 @@ export function StateTransitionsChart() {
       });
     });
 
-    return { categories, data };
-  }, [series, stateSpans, settings.xAxis.rangeSeconds]);
+    return { categories, data, minTime, now };
+  }, [series, stateSpans, settings.xAxis.rangeSeconds, latestRosTime]);
 
   // ECharts option
   const option = useMemo(() => {
-    const { categories, data } = chartData;
+    const { categories, data, minTime, now } = chartData;
 
     return {
       backgroundColor: "transparent",
@@ -88,7 +90,9 @@ export function StateTransitionsChart() {
           value: [number, number, number, LifecycleState];
         }) => {
           const [, start, end, state] = params.value;
-          const duration = (end - start).toFixed(2);
+          const duration = ((end - start) / 1000).toFixed(2);
+          const startTime = new Date(start).toLocaleTimeString();
+          const endTime = new Date(end).toLocaleTimeString();
           return `
             <div style="padding: 8px;">
               <div style="font-weight: 600; margin-bottom: 4px;">
@@ -98,7 +102,7 @@ export function StateTransitionsChart() {
                 Duration: ${duration}s
               </div>
               <div style="color: #888; font-size: 12px;">
-                ${start.toFixed(2)}s → ${end.toFixed(2)}s
+                ${startTime} → ${endTime}
               </div>
             </div>
           `;
@@ -112,15 +116,17 @@ export function StateTransitionsChart() {
         containLabel: false,
       },
       xAxis: {
-        type: "value",
-        name: "Time (seconds)",
+        type: "time",
+        name: "Time",
         nameLocation: "center",
         nameGap: 30,
         min:
           settings.xAxis.minMode === "manual"
-            ? -settings.xAxis.minValue
-            : -settings.xAxis.rangeSeconds,
-        max: settings.xAxis.maxMode === "manual" ? settings.xAxis.maxValue : 0,
+            ? now - settings.xAxis.minValue * 1000
+            : minTime,
+        max: settings.xAxis.maxMode === "manual" 
+            ? now + settings.xAxis.maxValue * 1000
+            : now,
         axisLine: {
           lineStyle: {
             color: isDark ? "#444" : "#ddd",
@@ -128,7 +134,14 @@ export function StateTransitionsChart() {
         },
         axisLabel: {
           color: isDark ? "#aaa" : "#666",
-          formatter: (value: number) => `${value}`,
+          formatter: (value: number) => {
+            const date = new Date(value);
+            return date.toLocaleTimeString(undefined, {
+              hour: "2-digit",
+              minute: "2-digit",
+              second: "2-digit",
+            });
+          },
         },
         splitLine: {
           lineStyle: {

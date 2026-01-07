@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { useScene3DStore } from "@/lib/stores/scene3dStore";
+import { useScene3DStore } from "@/lib/panels/PanelStoreContext";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -13,17 +13,16 @@ import {
   Grid3X3,
   Axis3D,
   BarChart3,
-  Eye,
-  EyeOff,
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function Scene3DControls() {
-  const settings = useScene3DStore((s) => s.settings);
-  const setSceneSettings = useScene3DStore((s) => s.setSceneSettings);
-  const topicConfigs = useScene3DStore((s) => s.topicConfigs);
+  const store = useScene3DStore();
+  const settings = store((s) => s.settings);
+  const setSceneSettings = store((s) => s.setSceneSettings);
+  const topicConfigs = store((s) => s.topicConfigs);
 
   const [showTopics, setShowTopics] = React.useState(false);
 

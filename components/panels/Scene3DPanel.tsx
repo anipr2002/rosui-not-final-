@@ -119,13 +119,6 @@ function Scene3DPanelContent({
   useEffect(() => {
     const urdfLayers = settings.urdfLayers || [];
 
-    // Debug logging
-    console.log(
-      "[Scene3DPanel] Syncing URDF layers:",
-      urdfLayers.length,
-      urdfLayers
-    );
-
     // Directly set the entire array - this is the simplest and most reliable approach
     store.getState().setUrdfLayers(urdfLayers);
   }, [store, settings.urdfLayers]);

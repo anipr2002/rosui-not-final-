@@ -121,7 +121,7 @@ export const LogoIcon = ({
       xmlns="http://www.w3.org/2000/svg"
       className={className}
     >
-      <g clip-path="url(#clip0_24_6)">
+      <g clipPath="url(#clip0_24_6)">
         <path
           d="M11.3793 30H2.06897C0.926307 30 0 29.0737 0 27.931V2.06897C0 0.926308 0.926307 1.90735e-06 2.06897 1.90735e-06H11.3793C12.522 1.90735e-06 13.4483 0.926308 13.4483 2.06897V27.931C13.4483 29.0737 12.522 30 11.3793 30Z"
           fill={fill}

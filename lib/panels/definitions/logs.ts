@@ -23,3 +23,8 @@ export const logsPanelDefinition: PanelDefinition<LogsPanelSettingsType> = {
 };
 
 
+
+
+
+
+

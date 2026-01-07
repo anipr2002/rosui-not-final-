@@ -3,7 +3,7 @@
 
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   usePlaybackStore,
   selectIsPlaying,
@@ -67,6 +67,19 @@ export function PlaybackTimeline() {
   const isLooping = state?.isLooping ?? false;
   const sliderRef = useRef<HTMLDivElement>(null);
 
+  // Track dragging state to prevent conflicts with playback
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragValue, setDragValue] = useState<number>(currentTime);
+  const wasPlayingRef = useRef(false);
+  const dragTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Update dragValue when currentTime changes (but not during dragging)
+  useEffect(() => {
+    if (!isDragging) {
+      setDragValue(currentTime);
+    }
+  }, [currentTime, isDragging]);
+
   // Handle play/pause toggle
   const handlePlayPause = useCallback(() => {
     if (isPlaying) {
@@ -76,16 +89,59 @@ export function PlaybackTimeline() {
     }
   }, [isPlaying, play, pause]);
 
-  // Handle slider change
-  const handleSeek = useCallback(
+  // Handle slider value change - detect drag start and update
+  const handleValueChange = useCallback(
+    (value: number[]) => {
+      const time = value[0];
+      if (time !== undefined) {
+        // Start dragging if not already
+        if (!isDragging) {
+          setIsDragging(true);
+          wasPlayingRef.current = isPlaying;
+          if (isPlaying) {
+            pause();
+          }
+        }
+
+        setDragValue(time);
+
+        // Clear any existing timeout
+        if (dragTimeoutRef.current) {
+          clearTimeout(dragTimeoutRef.current);
+        }
+      }
+    },
+    [isDragging, isPlaying, pause]
+  );
+
+  // Handle slider drag end - commit the seek and resume playback if needed
+  const handleValueCommit = useCallback(
     (value: number[]) => {
       const time = value[0];
       if (time !== undefined) {
         seek(time);
       }
+
+      // Small delay to ensure drag is fully complete
+      dragTimeoutRef.current = setTimeout(() => {
+        setIsDragging(false);
+        // Resume playback if it was playing before drag
+        if (wasPlayingRef.current) {
+          play();
+        }
+      }, 50);
     },
-    [seek]
+    [seek, play]
   );
+
+  // Cleanup timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (dragTimeoutRef.current) {
+        clearTimeout(dragTimeoutRef.current);
+      }
+    };
+  }, []);
 
   // Handle keyboard shortcuts
   useEffect(() => {
@@ -177,11 +233,12 @@ export function PlaybackTimeline() {
       {/* Seek Slider */}
       <div className="flex-1" ref={sliderRef}>
         <Slider
-          value={[currentTime]}
+          value={[isDragging ? dragValue : currentTime]}
           min={0}
           max={duration || 1}
           step={0.01}
-          onValueChange={handleSeek}
+          onValueChange={handleValueChange}
+          onValueCommit={handleValueCommit}
           className="cursor-pointer"
         />
       </div>

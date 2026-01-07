@@ -48,6 +48,11 @@ import {
   type PlotStore,
   type PlotStoreType,
 } from "../stores/createPlotStore";
+import {
+  createGaugeStore,
+  type GaugeStore,
+  type GaugeStoreType,
+} from "../stores/createGaugeStore";
 import type { StoreApi, UseBoundStore } from "zustand";
 
 // ==================== Scene3D Store Context ====================
@@ -371,6 +376,40 @@ export function usePlotPanelStore(): PlotStoreType {
   if (!store) {
     throw new Error(
       "usePlotPanelStore must be used within a PlotStoreProvider"
+    );
+  }
+  return store;
+}
+
+// ==================== Gauge Store Context ====================
+
+const GaugeStoreContext = createContext<GaugeStoreType | null>(null);
+
+interface GaugeStoreProviderProps {
+  children: ReactNode;
+}
+
+/**
+ * Provides an isolated Gauge store instance for a panel.
+ */
+export function GaugeStoreProvider({ children }: GaugeStoreProviderProps) {
+  const store = useMemo(() => createGaugeStore(), []);
+
+  return (
+    <GaugeStoreContext.Provider value={store}>
+      {children}
+    </GaugeStoreContext.Provider>
+  );
+}
+
+/**
+ * Hook to access the panel-scoped Gauge store.
+ */
+export function useGaugePanelStore(): GaugeStoreType {
+  const store = useContext(GaugeStoreContext);
+  if (!store) {
+    throw new Error(
+      "useGaugePanelStore must be used within a GaugeStoreProvider"
     );
   }
   return store;

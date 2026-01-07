@@ -150,8 +150,12 @@ function FileInfo() {
 interface PanelToolbarProps {
   panelId: string;
   panelType: string;
-  onClose: () => void;
-  onSplit: (direction: "row" | "column") => void;
+  onClose: (panelId: string) => void;
+  onSplit: (
+    panelId: string,
+    path: MosaicPath,
+    direction: "row" | "column"
+  ) => void;
 }
 
 function PanelToolbar({
@@ -244,7 +248,7 @@ function PanelToolbar({
           size="icon"
           className="size-7"
           title="Split Vertical"
-          onClick={() => onSplit("row")}
+          onClick={() => onSplit(panelId, path, "row")}
         >
           <SplitSquareVertical className="size-4" />
           <span className="sr-only">Split Vertical</span>
@@ -257,7 +261,7 @@ function PanelToolbar({
           size="icon"
           className="size-7"
           title="Split Horizontal"
-          onClick={() => onSplit("column")}
+          onClick={() => onSplit(panelId, path, "column")}
         >
           <SplitSquareVertical className="size-4 rotate-90" />
           <span className="sr-only">Split Horizontal</span>
@@ -283,7 +287,7 @@ function PanelToolbar({
           size="icon"
           className="size-7"
           title="Close Window"
-          onClick={onClose}
+          onClick={() => onClose(panelId)}
         >
           <X className="size-4" />
           <span className="sr-only">Close Window</span>
@@ -292,6 +296,8 @@ function PanelToolbar({
     </div>
   );
 }
+
+const MemoPanelToolbar = React.memo(PanelToolbar);
 
 // ==================== Panel Content Wrapper ====================
 
@@ -330,12 +336,14 @@ function PanelContentWrapper({
   );
 }
 
+const MemoPanelContentWrapper = React.memo(PanelContentWrapper);
+
 // ==================== Main Component ====================
 
 export function PlaybackMosaicDashboard() {
   const layout = useDashboardStore((s) => s.layout);
   const setLayout = useDashboardStore((s) => s.setLayout);
-  const panels = useDashboardStore((s) => s.panels);
+  const getPanel = useDashboardStore((s) => s.getPanel);
   const removePanel = useDashboardStore((s) => s.removePanel);
   const addPanel = useDashboardStore((s) => s.addPanel);
   const updatePanelSettings = useDashboardStore((s) => s.updatePanelSettings);
@@ -384,7 +392,7 @@ export function PlaybackMosaicDashboard() {
   // Handle splitting a panel
   const handleSplitPanel = useCallback(
     (panelId: string, path: MosaicPath, direction: "row" | "column") => {
-      const sourcePanel = panels.get(panelId);
+      const sourcePanel = getPanel(panelId);
       if (!sourcePanel) return;
 
       const newPanelId = addPanel(sourcePanel.type);
@@ -436,11 +444,56 @@ export function PlaybackMosaicDashboard() {
       const newLayout = updateLayout(layout, path);
       setLayout(newLayout);
     },
-    [layout, setLayout, panels, addPanel, updatePanelSettings]
+    [layout, setLayout, getPanel, addPanel, updatePanelSettings]
   );
 
   // Zero state view
   const zeroStateView = <DashboardZeroState onAddPanel={handleAddPanel} />;
+
+  const renderTile = useCallback(
+    (id: string, path: MosaicPath) => {
+      const panel = getPanel(id);
+      if (!panel) return null;
+
+      return (
+        <MosaicWindow<string>
+          path={path}
+          title=""
+          toolbarControls={<></>}
+          draggable={false}
+          renderToolbar={() => (
+            <MemoPanelToolbar
+              panelId={id}
+              panelType={panel.type}
+              onClose={handleRemovePanel}
+              onSplit={handleSplitPanel}
+            />
+          )}
+          renderPreview={() => (
+            <div className="mosaic-preview">
+              <div className="mosaic-window-toolbar">
+                <div className="mosaic-window-title">
+                  {panelRegistry.get(panel.type)?.title ?? "Panel"}
+                </div>
+              </div>
+              <div className="mosaic-window-body">
+                <div className="text-sm font-medium text-muted-foreground">
+                  {panelRegistry.get(panel.type)?.title ?? "Panel"}
+                </div>
+              </div>
+            </div>
+          )}
+        >
+          <MemoPanelContentWrapper
+            panelId={id}
+            panelType={panel.type}
+            source="playback"
+          />
+        </MosaicWindow>
+      );
+    },
+    [getPanel, handleRemovePanel, handleSplitPanel]
+  );
 
   return (
     <div className="h-full flex flex-col">
@@ -461,49 +514,7 @@ export function PlaybackMosaicDashboard() {
           value={layout}
           onChange={setLayout}
           zeroStateView={zeroStateView}
-          renderTile={(id, path) => {
-            const panel = panels.get(id);
-            if (!panel) return null;
-
-            return (
-              <MosaicWindow<string>
-                path={path}
-                title=""
-                toolbarControls={<></>}
-                draggable={false}
-                renderToolbar={() => (
-                  <PanelToolbar
-                    panelId={id}
-                    panelType={panel.type}
-                    onClose={() => handleRemovePanel(id)}
-                    onSplit={(direction) =>
-                      handleSplitPanel(id, path, direction)
-                    }
-                  />
-                )}
-                renderPreview={() => (
-                  <div className="mosaic-preview">
-                    <div className="mosaic-window-toolbar">
-                      <div className="mosaic-window-title">
-                        {panelRegistry.get(panel.type)?.title ?? "Panel"}
-                      </div>
-                    </div>
-                    <div className="mosaic-window-body">
-                      <div className="text-sm font-medium text-muted-foreground">
-                        {panelRegistry.get(panel.type)?.title ?? "Panel"}
-                      </div>
-                    </div>
-                  </div>
-                )}
-              >
-                <PanelContentWrapper
-                  panelId={id}
-                  panelType={panel.type}
-                  source="playback"
-                />
-              </MosaicWindow>
-            );
-          }}
+          renderTile={renderTile}
         />
       </div>
 
