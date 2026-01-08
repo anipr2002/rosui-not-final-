@@ -5,7 +5,7 @@ import { FileBreadCrumbs } from "./file-bread-crumbs";
 import { useFile, useUpdateFile } from "../../projects/hooks/use-files";
 import Image from "next/image";
 import { CodeEditor } from "./code-editor";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 export const EditorView = ({ projectId }: { projectId: Id<"projects"> }) => {
   const { activeTabId } = useEditor(projectId);
@@ -17,6 +17,15 @@ export const EditorView = ({ projectId }: { projectId: Id<"projects"> }) => {
 
   const isActiveFileBinary = activeFile && activeFile.storageId;
   const isActiveFileText = activeFile && !activeFile.storageId;
+
+  // cleanup pending debounced updates
+  useEffect(() => {
+    return () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+    };
+  }, [activeTabId]);
 
   return (
     <div className="h-full flex flex-col">
@@ -38,7 +47,7 @@ export const EditorView = ({ projectId }: { projectId: Id<"projects"> }) => {
         )}
         {isActiveFileText && activeFile && (
           <CodeEditor
-            file={activeFile}
+            fileName={activeFile.name || "untitled"}
             initialValue={activeFile.content || ""}
             onChange={(value) => {
               if (timeoutRef.current) {

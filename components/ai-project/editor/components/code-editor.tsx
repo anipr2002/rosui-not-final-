@@ -1,47 +1,52 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { EditorView, keymap } from "@codemirror/view";
-import { basicSetup } from "codemirror";
 import { oneDark } from "@codemirror/theme-one-dark";
+import { indentWithTab } from "@codemirror/commands";
+import { indentationMarkers } from "@replit/codemirror-indentation-markers";
+
+import { minimap } from "../extensions/minimap";
 import { customTheme } from "../extensions/theme";
 import { getLanguageExtension } from "../extensions/language-extension";
-import { Doc } from "@/convex/_generated/dataModel";
-import { indentWithTab } from "@codemirror/commands";
-import { minimap } from "../extensions/minimap";
-import { indentationMarkers } from "@replit/codemirror-indentation-markers";
-import { customSetup } from "./custom-setup";
+import { customSetup } from "../extensions/custom-setup";
+import { suggestion } from "../extensions/suggestion";
+import { quickEdit } from "../extensions/quick-edit";
+import { selectionTooltip } from "../extensions/selection-tooltip";
 
-interface CodeEditorProps {
-  file: Doc<"files">;
-
+interface Props {
+  fileName: string;
   initialValue?: string;
   onChange: (value: string) => void;
 }
 
 export const CodeEditor = ({
-  file,
+  fileName,
   initialValue = "",
   onChange,
-}: CodeEditorProps) => {
-  const editorRef = useRef<HTMLDivElement | null>(null);
+}: Props) => {
+  const editorRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
+
+  const languageExtension = useMemo(() => {
+    return getLanguageExtension(fileName);
+  }, [fileName]);
 
   useEffect(() => {
     if (!editorRef.current) return;
 
-    const languageExtension = getLanguageExtension(file.name);
-    const content = initialValue;
-
     const view = new EditorView({
-      doc: content,
+      doc: initialValue,
       parent: editorRef.current,
       extensions: [
-        languageExtension,
         oneDark,
         customTheme,
+        customSetup,
+        languageExtension,
+        suggestion(fileName),
+        quickEdit(fileName),
+        selectionTooltip(),
         keymap.of([indentWithTab]),
         minimap(),
         indentationMarkers(),
-        customSetup,
         EditorView.updateListener.of((update) => {
           if (update.docChanged) {
             onChange(update.state.doc.toString());
@@ -49,13 +54,14 @@ export const CodeEditor = ({
         }),
       ],
     });
+
     viewRef.current = view;
+
     return () => {
       view.destroy();
     };
-  }, [file.name, file.content]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- initialValue is only used for initial document
+  }, [languageExtension]);
 
-  return (
-    <div ref={editorRef} className="h-full w-full pl-4 bg-background"></div>
-  );
+  return <div ref={editorRef} className="size-full pl-4 bg-background" />;
 };
