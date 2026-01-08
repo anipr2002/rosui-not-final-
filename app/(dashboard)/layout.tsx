@@ -17,9 +17,26 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+
 import { Button } from "@/components/ui/button";
-import { Command, Search } from "lucide-react";
+import {
+  CloudCheckIcon,
+  CloudIcon,
+  Command,
+  LoaderIcon,
+  Search,
+} from "lucide-react";
 import { RosConnectionStatus } from "@/components/misc-components/ros-connection-button";
+import { useProject } from "@/components/ai-project/projects/hooks/use-projects";
+import { EditableProjectName } from "@/components/ai-project/projects/components/editable-project-name";
+import { Id } from "@/convex/_generated/dataModel";
+import { formatDistanceToNow } from "date-fns";
 
 const Layout = ({ children }: { children: React.ReactNode }) => {
   const pathname = usePathname();
@@ -27,8 +44,25 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
   // Generate breadcrumb items from pathname
   const pathSegments = pathname.split("/").filter((segment) => segment !== "");
 
+  // Check if we're on a project page and extract the project ID
+  const projectsIndex = pathSegments.findIndex(
+    (segment) => segment === "projects"
+  );
+  const projectId =
+    projectsIndex !== -1 && pathSegments[projectsIndex + 1]
+      ? (pathSegments[projectsIndex + 1] as Id<"projects">)
+      : undefined;
+
+  // Fetch project data if we have a project ID
+  const project = useProject(projectId!);
+
   // Capitalize and format segment names
-  const formatSegment = (segment: string) => {
+  const formatSegment = (segment: string, index: number) => {
+    // If this is the project ID segment and we have project data, show the project name
+    if (index === projectsIndex + 1 && project?.name) {
+      return project.name;
+    }
+
     return segment
       .split("-")
       .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
@@ -40,7 +74,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
       <SidebarProvider>
         <AppSidebar />
         <SidebarInset className="min-w-0 overflow-hidden">
-          <header className="flex h-16 shrink-0 items-center gap-2">
+          <header className="flex h-16 shrink-0 items-center gap-2 border-b">
             <div className="flex items-center gap-2 px-4 flex-1">
               <SidebarTrigger className="-ml-1" />
               <Separator
@@ -55,6 +89,10 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
                       .slice(0, index + 1)
                       .join("/")}`;
 
+                    const isProjectPage =
+                      index === projectsIndex + 1 && projectId && isLast;
+                    const displayName = formatSegment(segment, index);
+
                     return (
                       <React.Fragment key={segment}>
                         <BreadcrumbItem
@@ -62,11 +100,20 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
                         >
                           {isLast ? (
                             <BreadcrumbPage>
-                              {formatSegment(segment)}
+                              {isProjectPage && project ? (
+                                <EditableProjectName
+                                  projectId={projectId}
+                                  name={project.name}
+                                />
+                              ) : isProjectPage && project === undefined ? (
+                                <LoaderIcon className="size-4 text-muted-foreground animate-spin" />
+                              ) : (
+                                displayName
+                              )}
                             </BreadcrumbPage>
                           ) : (
                             <BreadcrumbLink href={href}>
-                              {formatSegment(segment)}
+                              {displayName}
                             </BreadcrumbLink>
                           )}
                         </BreadcrumbItem>
@@ -80,6 +127,32 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
                   })}
                 </BreadcrumbList>
               </Breadcrumb>
+              {project?.importedStatus === "importing" ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <LoaderIcon className="size-4 text-muted-foreground animate-spin" />
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p>Importing project...</p>
+                  </TooltipContent>
+                </Tooltip>
+              ) : (
+                project?.updatedAt && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <CloudCheckIcon className="size-4 text-muted-foreground" />
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p>
+                        Saved at{" "}
+                        {formatDistanceToNow(new Date(project.updatedAt), {
+                          addSuffix: true,
+                        })}
+                      </p>
+                    </TooltipContent>
+                  </Tooltip>
+                )
+              )}
             </div>
             <div className="flex items-center gap-2 px-4">
               <RosConnectionStatus />

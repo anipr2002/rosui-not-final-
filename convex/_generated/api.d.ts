@@ -8,8 +8,10 @@
  * @module
  */
 
+import type * as files from "../files.js";
 import type * as http from "../http.js";
 import type * as polar from "../polar.js";
+import type * as projects from "../projects.js";
 import type * as users from "../users.js";
 
 import type {
@@ -19,8 +21,10 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  files: typeof files;
   http: typeof http;
   polar: typeof polar;
+  projects: typeof projects;
   users: typeof users;
 }>;
 

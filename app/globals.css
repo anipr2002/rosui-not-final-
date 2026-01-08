@@ -343,7 +343,7 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground font-montreal;
+    @apply bg-background text-foreground select-none font-montreal;
   }
 
     .ceramic-icon-fill-gray\/16 {
