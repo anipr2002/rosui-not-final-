@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ArrowRightIcon, GlobeIcon, LoaderIcon } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { FaExclamationTriangle, FaGithub, FaRocket } from "react-icons/fa";
-import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 interface ProjectsListProps {
   onViewAll?: () => void;
 }
@@ -36,25 +36,31 @@ export const getProjectIcon = (project: Doc<"projects">) => {
 const ContinueCard = ({ data }: { data: Doc<"projects"> }) => {
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-xs text-muted-foreground">Last Updated</span>
-      <Button
-        variant="outline"
-        asChild
-        className="h-auto items-start justify-start p-4 bg-background border flex flex-col gap-2"
+      <span className="text-xs font-medium text-muted-foreground">
+        Last Updated
+      </span>
+      <Link
+        href={`/projects/${data._id}`}
+        className={cn(
+          "group relative flex flex-col items-start text-left w-full",
+          "bg-white dark:bg-background rounded-lg border shadow-sm",
+          "p-4 transition-all duration-200",
+          "hover:shadow-md hover:border-border/80"
+        )}
       >
-        <Link href={`/projects/${data._id}`} className="group">
-          <div className="flex items-center justify-between w-full">
-            <div className="flex items-center gap-2">
-              {getProjectIcon(data)}
-              <span className="truncate font-medium">{data.name}</span>
-            </div>
-            <ArrowRightIcon className="size-4 text-muted-foreground group-hover:text-foreground/60 transition-colors" />
+        <div className="flex items-center justify-between w-full mb-2">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            {getProjectIcon(data)}
+            <span className="truncate text-sm font-medium text-foreground">
+              {data.name}
+            </span>
           </div>
-          <span className="text-xs text-muted-foreground group-hover:text-foreground/60 transition-colors">
-            {formatTimestamp(data.updatedAt)}
-          </span>
-        </Link>
-      </Button>
+          <ArrowRightIcon className="size-4 text-muted-foreground group-hover:text-foreground transition-colors shrink-0 ml-2" />
+        </div>
+        <span className="text-xs text-muted-foreground group-hover:text-foreground/80 transition-colors">
+          {formatTimestamp(data.updatedAt)}
+        </span>
+      </Link>
     </div>
   );
 };
@@ -62,15 +68,19 @@ const ContinueCard = ({ data }: { data: Doc<"projects"> }) => {
 const ProjectItem = ({ data }: { data: Doc<"projects"> }) => {
   return (
     <Link
-      className="text-sm text-foreground/60 font-medium hover:text-foreground
-   py-1 flex items-center justify-between w-full group"
+      className={cn(
+        "text-sm font-medium py-2 px-3 rounded-md",
+        "flex items-center justify-between w-full group",
+        "text-foreground/70 hover:text-foreground hover:bg-muted/50",
+        "transition-all duration-200"
+      )}
       href={`/projects/${data._id}`}
     >
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 min-w-0 flex-1">
         {getProjectIcon(data)}
         <span className="truncate">{data.name}</span>
       </div>
-      <span className="text-xs text-muted-foreground group-hover:text-foreground/60 transition-colors">
+      <span className="text-xs text-muted-foreground group-hover:text-foreground/80 transition-colors shrink-0 ml-2">
         {formatTimestamp(data.updatedAt)}
       </span>
     </Link>
@@ -95,25 +105,31 @@ export const ProjectsList = ({ onViewAll }: ProjectsListProps) => {
     <div className="flex flex-col gap-4">
       {mostRecent && <ContinueCard data={mostRecent} />}
       {rest.length > 0 && (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-muted-foreground">
+            <span className="text-xs font-medium text-muted-foreground">
               Recent Projects
             </span>
             <button
               onClick={onViewAll}
-              className="flex items-center gap-2 text-xs
-             text-muted-foreground hover:text-foreground transition-colors"
+              className={cn(
+                "flex items-center gap-2 text-xs",
+                "text-muted-foreground hover:text-foreground",
+                "transition-colors focus-visible:outline-none",
+                "focus-visible:ring-2 focus-visible:ring-[#0066ff] focus-visible:ring-offset-2 rounded"
+              )}
             >
               <span>View all</span>
-              <Kbd className="bg-accent border">⌘K</Kbd>
+              <Kbd className="bg-accent border text-muted-foreground text-xs">
+                ⌘K
+              </Kbd>
             </button>
           </div>
-          <ul className="flex flex-col ">
+          <div className="flex flex-col gap-1">
             {rest.map((project) => (
               <ProjectItem key={project._id} data={project} />
             ))}
-          </ul>
+          </div>
         </div>
       )}
     </div>

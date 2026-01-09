@@ -38,62 +38,90 @@ export default function ProjectsView() {
         open={commandDialogOpen}
         onOpenChange={setCommandDialogOpen}
       />
-      <div className="min-h-screen flex flex-col items-center justify-center p-6 md:p-16">
-        <div className="w-full max-w-sm mx-auto flex flex-col gap-4 items-center">
-          <div className="flex justify-between gap-4 w-full items-center">
-            <div className="flex items-center gap-2 w-full group/logo">
-              <img src="/logo.svg" className="size-[32px] md:size-[46px]" />
-              <h1 className={cn("text-4xl md:text-5xl font-medium")}>
+      <div className="flex flex-col items-center w-full px-4 py-6">
+        <div className="w-full max-w-4xl">
+          {/* Header */}
+          <div className="mb-8">
+            <div className="flex items-center gap-3 mb-2">
+              <img src="/logo.svg" className="size-8" />
+              <h1 className="text-2xl font-semibold text-foreground">
                 AI Projects
               </h1>
             </div>
+            <p className="text-[13px] text-muted-foreground text-pretty max-w-[490px]">
+              Create and manage your AI projects. Start a new project or import
+              from GitHub.
+            </p>
           </div>
 
-          <div className="flex flex-col gap-4 w-full">
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                variant="outline"
-                className="h-full items-start justify-start p-4 bg-background border flex flex-col gap-6"
-                onClick={() =>
-                  createProject({
-                    name: uniqueNamesGenerator({
-                      dictionaries: [adjectives, colors, animals],
-                      separator: "-",
-                      length: 3,
-                    }),
-                  })
-                }
-              >
-                <div className="flex items-center justify-between w-full">
-                  <PlusIcon className="size-4" />
-                  <Kbd className="bg-accent border text-muted-foreground">
-                    ⌘J
-                  </Kbd>
+          {/* Action Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+            <button
+              onClick={() =>
+                createProject({
+                  name: uniqueNamesGenerator({
+                    dictionaries: [adjectives, colors, animals],
+                    separator: "-",
+                    length: 3,
+                  }),
+                })
+              }
+              className={cn(
+                "group relative flex flex-col items-start text-left w-full",
+                "bg-white dark:bg-background rounded-lg border shadow-sm",
+                "p-6 transition-all duration-200",
+                "hover:shadow-md hover:border-border/80",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0066ff] focus-visible:ring-offset-2"
+              )}
+            >
+              <div className="flex items-center justify-between w-full mb-4">
+                <div className="p-2 rounded-md bg-muted group-hover:bg-muted/80 transition-colors">
+                  <PlusIcon className="size-4 text-foreground" />
                 </div>
-                <div>
-                  <span className="text-sm text-muted-foreground">
-                    New Project
-                  </span>
-                </div>
-              </Button>
-              <Button
-                variant="outline"
-                className="h-full items-start justify-start p-4 bg-background border flex flex-col gap-6"
-              >
-                <div className="flex items-center justify-between w-full">
-                  <FaGithub className="size-4" />
-                  <Kbd className="bg-accent border text-muted-foreground">
-                    ⌘I
-                  </Kbd>
-                </div>
-                <div>
-                  <span className="text-sm text-muted-foreground">Import</span>
-                </div>
-              </Button>
-            </div>
+                <Kbd className="bg-accent border text-muted-foreground text-xs">
+                  ⌘J
+                </Kbd>
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-sm font-medium text-foreground">
+                  New Project
+                </span>
+                <span className="text-[13px] text-muted-foreground">
+                  Create a new AI project from scratch
+                </span>
+              </div>
+            </button>
 
-            <ProjectsList onViewAll={() => setCommandDialogOpen(true)} />
+            <button
+              className={cn(
+                "group relative flex flex-col items-start text-left w-full",
+                "bg-white dark:bg-background rounded-lg border shadow-sm",
+                "p-6 transition-all duration-200",
+                "hover:shadow-md hover:border-border/80",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0066ff] focus-visible:ring-offset-2"
+              )}
+            >
+              <div className="flex items-center justify-between w-full mb-4">
+                <div className="p-2 rounded-md bg-muted group-hover:bg-muted/80 transition-colors">
+                  <FaGithub className="size-4 text-foreground" />
+                </div>
+                <Kbd className="bg-accent border text-muted-foreground text-xs">
+                  ⌘I
+                </Kbd>
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-sm font-medium text-foreground">
+                  Import
+                </span>
+                <span className="text-[13px] text-muted-foreground">
+                  Import an existing project from GitHub
+                </span>
+              </div>
+            </button>
           </div>
+
+          {/* Projects List */}
+          <ProjectsList onViewAll={() => setCommandDialogOpen(true)} />
         </div>
       </div>
     </>

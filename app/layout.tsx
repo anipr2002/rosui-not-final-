@@ -7,6 +7,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 import ConvexClientProvider from "./ConvexClientProvider";
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/components/theme-provider";
+import "allotment/dist/style.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",

@@ -47,8 +47,11 @@ export const useCreateProject = () => {
   );
 };
 
-export const useProject = (projectId: Id<"projects">) => {
-  return useQuery(api.projects.getById, { projectId });
+export const useProject = (projectId: Id<"projects"> | undefined) => {
+  return useQuery(
+    api.projects.getById,
+    projectId ? { projectId } : "skip"
+  );
 };
 
 export const useRenameProject = () => {

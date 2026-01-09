@@ -54,7 +54,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
       : undefined;
 
   // Fetch project data if we have a project ID
-  const project = useProject(projectId!);
+  const project = useProject(projectId);
 
   // Capitalize and format segment names
   const formatSegment = (segment: string, index: number) => {

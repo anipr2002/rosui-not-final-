@@ -8,10 +8,13 @@
  * @module
  */
 
+import type * as constants from "../constants.js";
+import type * as conversations from "../conversations.js";
 import type * as files from "../files.js";
 import type * as http from "../http.js";
 import type * as polar from "../polar.js";
 import type * as projects from "../projects.js";
+import type * as system from "../system.js";
 import type * as users from "../users.js";
 
 import type {
@@ -21,10 +24,13 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  constants: typeof constants;
+  conversations: typeof conversations;
   files: typeof files;
   http: typeof http;
   polar: typeof polar;
   projects: typeof projects;
+  system: typeof system;
   users: typeof users;
 }>;
 

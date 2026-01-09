@@ -3,6 +3,7 @@
 import { Id } from "@/convex/_generated/dataModel";
 import { Allotment } from "allotment";
 import "allotment/dist/style.css";
+import { ConversationSidebar } from "../../converstations/components/conversation-sidebar";
 
 interface ProjectIdLayoutProps {
   projectId: Id<"projects">;
@@ -31,7 +32,7 @@ export const ProjectIdLayout = ({
             maxSize={MAX_SIDEBAR_WIDTH}
             preferredSize={DEFAULT_CONVERSATION_SIDEBAR_WIDTH}
           >
-            <div>Conversation Sidebar</div>
+            <ConversationSidebar projectId={projectId} />
           </Allotment.Pane>
           <Allotment.Pane preferredSize={DEFAULT_MAIN_SIZE}>
             {children}
