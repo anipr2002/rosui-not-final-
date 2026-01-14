@@ -20,7 +20,7 @@ export const ProjectIdLayout = ({
   children,
 }: ProjectIdLayoutProps) => {
   return (
-    <div className="w-full h-screen flex flex-col">
+    <div className="w-full h-full flex flex-col">
       <div className="flex-1 flex overflow-hidden">
         <Allotment
           className="flex-1"

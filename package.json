@@ -91,6 +91,7 @@
     "inngest": "^3.48.1",
     "input-otp": "^1.4.2",
     "ky": "^1.14.2",
+    "lottie-react": "^2.4.1",
     "lucide-react": "^0.562.0",
     "lz4js": "^0.2.0",
     "maplibre-gl": "^5.15.0",

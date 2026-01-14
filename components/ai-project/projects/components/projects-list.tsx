@@ -42,24 +42,25 @@ const ContinueCard = ({ data }: { data: Doc<"projects"> }) => {
       <Link
         href={`/projects/${data._id}`}
         className={cn(
-          "group relative flex flex-col items-start text-left w-full",
-          "bg-white dark:bg-background rounded-lg border shadow-sm",
-          "p-4 transition-all duration-200",
-          "hover:shadow-md hover:border-border/80"
+          "group relative flex flex-col text-left w-full",
+          "bg-[#f9f9fb] dark:bg-sidebar rounded-xl p-1 shadow-inner",
+          "transition-all duration-200 hover:shadow-md"
         )}
       >
-        <div className="flex items-center justify-between w-full mb-2">
-          <div className="flex items-center gap-2 min-w-0 flex-1">
-            {getProjectIcon(data)}
-            <span className="truncate text-sm font-medium text-foreground">
-              {data.name}
-            </span>
+        <div className="flex flex-col w-full h-full bg-white dark:bg-background rounded-lg p-4 border shadow-sm group-hover:border-border/80 transition-colors">
+          <div className="flex items-center justify-between w-full mb-2">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              {getProjectIcon(data)}
+              <span className="truncate text-sm font-medium text-foreground">
+                {data.name}
+              </span>
+            </div>
+            <ArrowRightIcon className="size-4 text-muted-foreground group-hover:text-foreground transition-colors shrink-0 ml-2" />
           </div>
-          <ArrowRightIcon className="size-4 text-muted-foreground group-hover:text-foreground transition-colors shrink-0 ml-2" />
+          <span className="text-xs text-muted-foreground group-hover:text-foreground/80 transition-colors">
+            {formatTimestamp(data.updatedAt)}
+          </span>
         </div>
-        <span className="text-xs text-muted-foreground group-hover:text-foreground/80 transition-colors">
-          {formatTimestamp(data.updatedAt)}
-        </span>
       </Link>
     </div>
   );

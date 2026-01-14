@@ -1,11 +1,15 @@
+"use client";
+
 import { useEffect, useMemo, useRef } from "react";
 import { EditorView, keymap } from "@codemirror/view";
+import { Compartment } from "@codemirror/state";
 import { oneDark } from "@codemirror/theme-one-dark";
 import { indentWithTab } from "@codemirror/commands";
 import { indentationMarkers } from "@replit/codemirror-indentation-markers";
+import { useTheme } from "next-themes";
 
 import { minimap } from "../extensions/minimap";
-import { customTheme } from "../extensions/theme";
+import { getCustomTheme } from "../extensions/theme";
 import { getLanguageExtension } from "../extensions/language-extension";
 import { customSetup } from "../extensions/custom-setup";
 import { suggestion } from "../extensions/suggestion";
@@ -23,12 +27,28 @@ export const CodeEditor = ({
   initialValue = "",
   onChange,
 }: Props) => {
+  const { resolvedTheme } = useTheme();
   const editorRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
+  const themeCompartment = useRef(new Compartment());
+
+  const isDark = resolvedTheme === "dark";
 
   const languageExtension = useMemo(() => {
     return getLanguageExtension(fileName);
   }, [fileName]);
+
+  // Update theme when isDark changes
+  useEffect(() => {
+    if (!viewRef.current) return;
+
+    viewRef.current.dispatch({
+      effects: themeCompartment.current.reconfigure([
+        isDark ? oneDark : [],
+        getCustomTheme(isDark),
+      ]),
+    });
+  }, [isDark]);
 
   useEffect(() => {
     if (!editorRef.current) return;
@@ -37,8 +57,10 @@ export const CodeEditor = ({
       doc: initialValue,
       parent: editorRef.current,
       extensions: [
-        oneDark,
-        customTheme,
+        themeCompartment.current.of([
+          isDark ? oneDark : [],
+          getCustomTheme(isDark),
+        ]),
         customSetup,
         languageExtension,
         suggestion(fileName),
@@ -60,7 +82,7 @@ export const CodeEditor = ({
     return () => {
       view.destroy();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- initialValue is only used for initial document
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [languageExtension]);
 
   return <div ref={editorRef} className="size-full pl-4 bg-background" />;

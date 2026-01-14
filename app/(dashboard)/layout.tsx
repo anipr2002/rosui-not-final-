@@ -1,7 +1,9 @@
 "use client";
 
-import React from "react";
-import { usePathname } from "next/navigation";
+import React, { useEffect } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useAuth } from "@clerk/nextjs";
+import { Loader2 } from "lucide-react";
 import {
   SidebarInset,
   SidebarProvider,
@@ -40,6 +42,8 @@ import { formatDistanceToNow } from "date-fns";
 
 const Layout = ({ children }: { children: React.ReactNode }) => {
   const pathname = usePathname();
+  const router = useRouter();
+  const { isLoaded, isSignedIn } = useAuth();
 
   // Generate breadcrumb items from pathname
   const pathSegments = pathname.split("/").filter((segment) => segment !== "");
@@ -53,8 +57,33 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
       ? (pathSegments[projectsIndex + 1] as Id<"projects">)
       : undefined;
 
-  // Fetch project data if we have a project ID
+  // Fetch project data if we have a project ID - MUST be called before any early returns
   const project = useProject(projectId);
+
+  // Redirect to sign-in if not authenticated
+  useEffect(() => {
+    if (isLoaded && !isSignedIn) {
+      router.push("/sign-in");
+    }
+  }, [isLoaded, isSignedIn, router]);
+
+  // Loading state
+  if (!isLoaded) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="size-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  // Not authenticated - show nothing while redirecting
+  if (!isSignedIn) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="size-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
 
   // Capitalize and format segment names
   const formatSegment = (segment: string, index: number) => {

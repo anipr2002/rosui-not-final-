@@ -3,7 +3,7 @@ import { TopNavigation } from "./top-navigation";
 import { useEditor } from "../hooks/use-editor";
 import { FileBreadCrumbs } from "./file-bread-crumbs";
 import { useFile, useUpdateFile } from "../../projects/hooks/use-files";
-import Image from "next/image";
+import { Logo } from "@/components/ui/logo";
 import { CodeEditor } from "./code-editor";
 import { useEffect, useRef } from "react";
 
@@ -36,13 +36,7 @@ export const EditorView = ({ projectId }: { projectId: Id<"projects"> }) => {
       <div className="flex-1 min-h-0 bg-background">
         {!activeFile && (
           <div className="size-full flex items-center justify-center">
-            <Image
-              src="/logo.svg"
-              alt="Logo"
-              width={50}
-              height={50}
-              className="opacity-25"
-            />
+            <Logo className="size-[50px] opacity-25" />
           </div>
         )}
         {isActiveFileText && activeFile && (
@@ -65,7 +59,7 @@ export const EditorView = ({ projectId }: { projectId: Id<"projects"> }) => {
         )}
         {isActiveFileBinary && activeFile && (
           <div className="size-full flex items-center justify-center">
-            <Image src="/logo.svg" alt="Logo" width={50} height={50} />
+            <Logo className="size-[50px]" />
           </div>
         )}
       </div>
