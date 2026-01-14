@@ -1,7 +1,7 @@
 // Zustand store for Map visualization state
 
 import { create } from "zustand";
-import type { GpsPoint, MapSettings } from "../map/types";
+import type { GpsPoint, MapSettings, RoutePoint } from "../map/types";
 import { DEFAULT_MAP_SETTINGS } from "../map/types";
 
 interface MapStore {
@@ -10,6 +10,8 @@ interface MapStore {
   gpsTrail: GpsPoint[];
   currentPosition: GpsPoint | null;
   isSubscribed: boolean;
+  plannedRoute: RoutePoint[]; // Planned route from topic
+  isRouteSubscribed: boolean;
 
   // Actions
   setSettings: (settings: Partial<MapSettings>) => void;
@@ -17,6 +19,9 @@ interface MapStore {
   setCurrentPosition: (point: GpsPoint | null) => void;
   clearTrail: () => void;
   setSubscribed: (subscribed: boolean) => void;
+  setPlannedRoute: (route: RoutePoint[]) => void;
+  setRouteSubscribed: (subscribed: boolean) => void;
+  clearPlannedRoute: () => void;
   reset: () => void;
 }
 
@@ -26,6 +31,8 @@ export const useMapStore = create<MapStore>((set, get) => ({
   gpsTrail: [],
   currentPosition: null,
   isSubscribed: false,
+  plannedRoute: [],
+  isRouteSubscribed: false,
 
   // Actions
   setSettings: (newSettings) =>
@@ -55,11 +62,19 @@ export const useMapStore = create<MapStore>((set, get) => ({
 
   setSubscribed: (subscribed) => set({ isSubscribed: subscribed }),
 
+  setPlannedRoute: (route) => set({ plannedRoute: route }),
+
+  setRouteSubscribed: (subscribed) => set({ isRouteSubscribed: subscribed }),
+
+  clearPlannedRoute: () => set({ plannedRoute: [] }),
+
   reset: () =>
     set({
       settings: DEFAULT_MAP_SETTINGS,
       gpsTrail: [],
       currentPosition: null,
       isSubscribed: false,
+      plannedRoute: [],
+      isRouteSubscribed: false,
     }),
 }));

@@ -365,6 +365,12 @@
   .button-hover-active\:ceramic-icon-fill-white\/16:is(:hover, :active) {
     --_ceramic-icon-fill: color-mix(in srgb, #fff calc(0.16 * 100%), transparent);
   }
+  .maplibregl-popup-content {
+    @apply bg-transparent! shadow-none! p-0! rounded-none!;
+  }
+  .maplibregl-popup-tip {
+    @apply hidden!;
+  }
 }
 
 /* ===========================

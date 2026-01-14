@@ -441,26 +441,71 @@ export function MarkerRenderer({ config }: MarkerRendererProps) {
 
   // Process incoming messages
   useEffect(() => {
-    if (!data) return;
+    if (!data) {
+      console.log(
+        `[MarkerRenderer] No data received for topic: ${config.topic}`
+      );
+      return;
+    }
+
+    console.log(
+      `[MarkerRenderer] Received data for topic: ${config.topic}`,
+      data
+    );
 
     const incomingMarkers: MarkerMessage[] = isMarkerArray
       ? (data as MarkerArrayMessage).markers || []
       : [data as MarkerMessage];
 
+    console.log(
+      `[MarkerRenderer] Processing ${incomingMarkers.length} markers`
+    );
+
     setMarkers((prev) => {
       const updated = new Map(prev);
 
       for (const marker of incomingMarkers) {
-        const markerId = `${marker.ns}:${marker.id}`;
+        // Ensure marker has required fields with defaults
+        const normalizedMarker: MarkerMessage = {
+          ...marker,
+          ns: marker.ns || "",
+          id: marker.id ?? 0,
+          type: marker.type ?? MARKER_CUBE,
+          action: marker.action ?? MARKER_ADD,
+          pose: marker.pose || {
+            position: { x: 0, y: 0, z: 0 },
+            orientation: { x: 0, y: 0, z: 0, w: 1 },
+          },
+          scale: marker.scale || { x: 1, y: 1, z: 1 },
+          color: marker.color || { r: 1, g: 1, b: 1, a: 1 },
+          points: marker.points || [],
+          colors: marker.colors || [],
+          text: marker.text || "",
+          mesh_resource: marker.mesh_resource || "",
+          mesh_use_embedded_materials:
+            marker.mesh_use_embedded_materials ?? false,
+          lifetime: marker.lifetime || { sec: 0, nanosec: 0 },
+          frame_locked: marker.frame_locked ?? false,
+          header: marker.header || {
+            stamp: { sec: 0, nanosec: 0 },
+            frame_id: "",
+          },
+        };
+
+        const markerId = `${normalizedMarker.ns}:${normalizedMarker.id}`;
+
+        console.log(
+          `[MarkerRenderer] Marker ${markerId}: type=${normalizedMarker.type}, action=${normalizedMarker.action}, pos=(${normalizedMarker.pose.position.x}, ${normalizedMarker.pose.position.y}, ${normalizedMarker.pose.position.z}), scale=(${normalizedMarker.scale.x}, ${normalizedMarker.scale.y}, ${normalizedMarker.scale.z}), color=(${normalizedMarker.color.r}, ${normalizedMarker.color.g}, ${normalizedMarker.color.b}, ${normalizedMarker.color.a})`
+        );
 
         // Handle actions
-        if (marker.action === MARKER_DELETE) {
+        if (normalizedMarker.action === MARKER_DELETE) {
           updated.delete(markerId);
-        } else if (marker.action === MARKER_DELETEALL) {
+        } else if (normalizedMarker.action === MARKER_DELETEALL) {
           // Delete all markers in this namespace
-          if (marker.ns) {
+          if (normalizedMarker.ns) {
             for (const key of updated.keys()) {
-              if (key.startsWith(`${marker.ns}:`)) {
+              if (key.startsWith(`${normalizedMarker.ns}:`)) {
                 updated.delete(key);
               }
             }
@@ -472,19 +517,26 @@ export function MarkerRenderer({ config }: MarkerRendererProps) {
           // Apply namespace filter
           if (
             !config.namespaceFilter ||
-            marker.ns.includes(config.namespaceFilter)
+            normalizedMarker.ns.includes(config.namespaceFilter)
           ) {
-            updated.set(markerId, marker);
+            updated.set(markerId, normalizedMarker);
           }
         }
       }
 
+      console.log(`[MarkerRenderer] Total markers in scene: ${updated.size}`);
       return updated;
     });
 
     // Trigger throttled re-render
     throttledInvalidate();
-  }, [data, isMarkerArray, config.namespaceFilter, throttledInvalidate]);
+  }, [
+    data,
+    isMarkerArray,
+    config.namespaceFilter,
+    throttledInvalidate,
+    config.topic,
+  ]);
 
   // Convert map to array for rendering
   const markerArray = useMemo(() => Array.from(markers.values()), [markers]);

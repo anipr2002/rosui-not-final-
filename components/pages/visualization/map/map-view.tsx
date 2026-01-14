@@ -1,11 +1,15 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef } from "react";
-import Map, { MapRef, Marker, NavigationControl } from "react-map-gl/maplibre";
-import { DeckGL } from "@deck.gl/react";
-import { PathLayer, ScatterplotLayer } from "@deck.gl/layers";
-import type { MapViewState } from "@deck.gl/core";
-import "maplibre-gl/dist/maplibre-gl.css";
+import {
+  Map,
+  MapMarker,
+  MarkerContent,
+  MapRoute,
+  MapControls as MapcnControls,
+  useMap,
+} from "@/components/ui/map";
+import type MapLibreGL from "maplibre-gl";
 
 import { useMapStore } from "@/lib/stores/mapStore";
 import { useConnectionStore } from "@/lib/stores/connectionStore";
@@ -15,39 +19,35 @@ import {
   parseFixStatus,
   type NavSatFixMessage,
   type GpsPoint,
+  type PathMessage,
+  type RoutePoint,
 } from "@/lib/map/types";
 import { MapControls } from "./map-controls";
 
 // Initial view state (centered on world)
-const INITIAL_VIEW_STATE: MapViewState = {
-  longitude: 0,
-  latitude: 0,
-  zoom: 2,
-  pitch: 0,
-  bearing: 0,
-};
+const INITIAL_CENTER: [number, number] = [0, 0];
+const INITIAL_ZOOM = 2;
 
 export function MapView() {
-  const mapRef = useRef<MapRef>(null);
-  const subscriptionRef = useRef<(() => void) | null>(null);
+  const mapRef = useRef<MapLibreGL.Map | null>(null);
+  const gpsSubscriptionRef = useRef<(() => void) | null>(null);
+  const routeSubscriptionRef = useRef<(() => void) | null>(null);
 
   // Store state
   const settings = useMapStore((s) => s.settings);
   const gpsTrail = useMapStore((s) => s.gpsTrail);
   const currentPosition = useMapStore((s) => s.currentPosition);
   const isSubscribed = useMapStore((s) => s.isSubscribed);
+  const plannedRoute = useMapStore((s) => s.plannedRoute);
+  const isRouteSubscribed = useMapStore((s) => s.isRouteSubscribed);
   const addGpsPoint = useMapStore((s) => s.addGpsPoint);
   const setSubscribed = useMapStore((s) => s.setSubscribed);
+  const setPlannedRoute = useMapStore((s) => s.setPlannedRoute);
+  const setRouteSubscribed = useMapStore((s) => s.setRouteSubscribed);
 
   // Connection state
   const connectionState = useConnectionStore((s) => s.connectionState);
   const isConnected = connectionState.isConnected;
-
-  // View state for deck.gl
-  const [viewState, setViewState] = React.useState<MapViewState>({
-    ...INITIAL_VIEW_STATE,
-    zoom: settings.zoomLevel,
-  });
 
   // Handle GPS message callback
   const handleGpsMessage = useCallback(
@@ -76,12 +76,37 @@ export function MapView() {
     [addGpsPoint]
   );
 
+  // Handle Path message callback (for planned route)
+  const handlePathMessage = useCallback(
+    (message: unknown) => {
+      const msg = message as PathMessage;
+
+      // Validate message has poses
+      if (!msg.poses || !Array.isArray(msg.poses)) {
+        console.warn("Invalid Path message:", message);
+        return;
+      }
+
+      // Convert poses to route points
+      // Note: nav_msgs/Path uses x,y,z in frame coordinates
+      // If the frame is GPS-based (e.g., UTM), x=longitude, y=latitude
+      // For geographic paths, we assume pose.position.x=longitude, pose.position.y=latitude
+      const routePoints: RoutePoint[] = msg.poses.map((poseStamped) => ({
+        longitude: poseStamped.pose.position.x,
+        latitude: poseStamped.pose.position.y,
+      }));
+
+      setPlannedRoute(routePoints);
+    },
+    [setPlannedRoute]
+  );
+
   // Subscribe to GPS topic
   useEffect(() => {
     if (!isConnected || !settings.gpsTopic) {
-      if (subscriptionRef.current) {
-        subscriptionRef.current();
-        subscriptionRef.current = null;
+      if (gpsSubscriptionRef.current) {
+        gpsSubscriptionRef.current();
+        gpsSubscriptionRef.current = null;
         setSubscribed(false);
       }
       return;
@@ -99,13 +124,13 @@ export function MapView() {
       }
     );
 
-    subscriptionRef.current = unsubscribe;
+    gpsSubscriptionRef.current = unsubscribe;
     setSubscribed(true);
 
     return () => {
-      if (subscriptionRef.current) {
-        subscriptionRef.current();
-        subscriptionRef.current = null;
+      if (gpsSubscriptionRef.current) {
+        gpsSubscriptionRef.current();
+        gpsSubscriptionRef.current = null;
         setSubscribed(false);
       }
     };
@@ -118,109 +143,76 @@ export function MapView() {
     setSubscribed,
   ]);
 
+  // Subscribe to Route topic
+  useEffect(() => {
+    if (!isConnected || !settings.routeTopic) {
+      if (routeSubscriptionRef.current) {
+        routeSubscriptionRef.current();
+        routeSubscriptionRef.current = null;
+        setRouteSubscribed(false);
+      }
+      return;
+    }
+
+    // Subscribe to route topic
+    const unsubscribe = connectionManager.subscribeToTopic(
+      "primary",
+      settings.routeTopic,
+      "nav_msgs/Path",
+      handlePathMessage,
+      {
+        throttleRate: 1000, // Routes don't change frequently
+        priority: "low",
+      }
+    );
+
+    routeSubscriptionRef.current = unsubscribe;
+    setRouteSubscribed(true);
+
+    return () => {
+      if (routeSubscriptionRef.current) {
+        routeSubscriptionRef.current();
+        routeSubscriptionRef.current = null;
+        setRouteSubscribed(false);
+      }
+    };
+  }, [isConnected, settings.routeTopic, handlePathMessage, setRouteSubscribed]);
+
   // Follow mode: center on current position
   useEffect(() => {
-    if (settings.followMode && currentPosition) {
-      setViewState((prev) => ({
-        ...prev,
-        longitude: currentPosition.longitude,
-        latitude: currentPosition.latitude,
-      }));
+    if (settings.followMode && currentPosition && mapRef.current) {
+      mapRef.current.flyTo({
+        center: [currentPosition.longitude, currentPosition.latitude],
+        duration: 500,
+      });
     }
   }, [settings.followMode, currentPosition]);
 
-  // Convert trail to path data for deck.gl
-  const pathData = useMemo(() => {
+  // Convert GPS trail to coordinates for MapRoute
+  const trailCoordinates = useMemo(() => {
     if (gpsTrail.length < 2) return [];
+    return gpsTrail.map((p): [number, number] => [p.longitude, p.latitude]);
+  }, [gpsTrail]);
 
-    return [
-      {
-        path: gpsTrail.map((p) => [p.longitude, p.latitude]),
-        color: hexToRgb(settings.pathColor),
-      },
-    ];
-  }, [gpsTrail, settings.pathColor]);
+  // Convert planned route to coordinates for MapRoute
+  const routeCoordinates = useMemo(() => {
+    if (plannedRoute.length < 2) return [];
+    return plannedRoute.map((p): [number, number] => [p.longitude, p.latitude]);
+  }, [plannedRoute]);
 
-  // Current position marker data
-  const markerData = useMemo(() => {
-    if (!currentPosition) return [];
+  // Get tile layer URL (null for default Carto styles)
+  const tileLayer = TILE_LAYERS[settings.tileLayer];
 
-    return [
-      {
-        position: [currentPosition.longitude, currentPosition.latitude],
-        color: hexToRgb(settings.markerColor),
-        fixStatus: currentPosition.fixStatus,
-      },
-    ];
-  }, [currentPosition, settings.markerColor]);
+  // Custom map styles for raster tiles (OSM/Satellite) - only used when not default
+  const customStyles = useMemo(() => {
+    if (!tileLayer.url) return undefined; // Use mapcn defaults (Carto dark-matter/positron)
 
-  // Deck.gl layers
-  const layers = useMemo(
-    () => [
-      // GPS Trail path
-      new PathLayer({
-        id: "gps-trail",
-        data: pathData,
-        getPath: (d) => d.path,
-        getColor: (d) => d.color,
-        getWidth: settings.pathWidth,
-        widthUnits: "pixels",
-        widthMinPixels: 1,
-        capRounded: true,
-        jointRounded: true,
-      }),
-
-      // Dot marker using ScatterplotLayer (only when markerType is "dot")
-      ...(settings.markerType === "dot"
-        ? [
-            new ScatterplotLayer({
-              id: "current-position",
-              data: markerData,
-              getPosition: (d) => d.position as [number, number],
-              getFillColor: (d) => d.color,
-              getRadius: 12,
-              radiusUnits: "pixels",
-              radiusMinPixels: 8,
-              radiusMaxPixels: 20,
-              stroked: true,
-              getLineColor: [255, 255, 255],
-              lineWidthMinPixels: 2,
-            }),
-
-            // Outer ring for current position (pulse effect indicator)
-            new ScatterplotLayer({
-              id: "current-position-outer",
-              data: markerData,
-              getPosition: (d) => d.position as [number, number],
-              getFillColor: [0, 0, 0, 0],
-              getRadius: 20,
-              radiusUnits: "pixels",
-              stroked: true,
-              getLineColor: (d): [number, number, number, number] => [
-                d.color[0],
-                d.color[1],
-                d.color[2],
-                128,
-              ],
-              lineWidthMinPixels: 2,
-            }),
-          ]
-        : []),
-    ],
-    [pathData, markerData, settings.pathWidth, settings.markerType]
-  );
-
-  // Get tile layer URL
-  const tileUrl = TILE_LAYERS[settings.tileLayer].url;
-
-  // Map style for MapLibre (raster tiles from OSM/Esri)
-  const mapStyle = useMemo(
-    () => ({
+    const rasterStyle = {
       version: 8 as const,
       sources: {
         "raster-tiles": {
           type: "raster" as const,
-          tiles: [tileUrl],
+          tiles: [tileLayer.url],
           tileSize: 256,
           attribution:
             settings.tileLayer === "osm"
@@ -237,37 +229,85 @@ export function MapView() {
           maxzoom: 22,
         },
       ],
-    }),
-    [tileUrl, settings.tileLayer]
-  );
+    };
+
+    return {
+      light: rasterStyle,
+      dark: rasterStyle,
+    };
+  }, [tileLayer.url, settings.tileLayer]);
 
   return (
     <div className="relative w-full h-full min-h-[500px]">
-      <DeckGL
-        viewState={viewState}
-        onViewStateChange={({ viewState: newViewState }) =>
-          setViewState(newViewState as MapViewState)
-        }
-        controller={true}
-        layers={layers}
+      <Map
+        ref={mapRef}
+        center={INITIAL_CENTER}
+        zoom={INITIAL_ZOOM}
+        styles={customStyles}
       >
-        <Map ref={mapRef} mapStyle={mapStyle}>
-          <NavigationControl position="top-left" />
-          {/* Car emoji marker using react-map-gl Marker */}
-          {settings.markerType === "car" && currentPosition && (
-            <Marker
-              longitude={currentPosition.longitude}
-              latitude={currentPosition.latitude}
-              anchor="center"
-            >
-              <span style={{ fontSize: "32px", cursor: "pointer" }}>🚗</span>
-            </Marker>
-          )}
-        </Map>
-      </DeckGL>
+        {/* Planned Route (rendered first, so underneath traveled path) */}
+        {routeCoordinates.length >= 2 && (
+          <MapRoute
+            id="planned-route"
+            coordinates={routeCoordinates}
+            color={settings.routeColor}
+            width={settings.pathWidth + 2}
+            opacity={0.7}
+            dashArray={[4, 4]} // Dashed line for planned route
+          />
+        )}
 
-      {/* Controls overlay */}
-      <MapControls viewState={viewState} setViewState={setViewState} />
+        {/* GPS Trail Route (traveled path) */}
+        {trailCoordinates.length >= 2 && (
+          <MapRoute
+            id="gps-trail"
+            coordinates={trailCoordinates}
+            color={settings.pathColor}
+            width={settings.pathWidth}
+            opacity={0.9}
+          />
+        )}
+
+        {/* Current Position Marker */}
+        {currentPosition && (
+          <MapMarker
+            longitude={currentPosition.longitude}
+            latitude={currentPosition.latitude}
+          >
+            <MarkerContent>
+              {settings.markerType === "car" ? (
+                <span style={{ fontSize: "32px", cursor: "pointer" }}>🚗</span>
+              ) : (
+                <div
+                  className="relative h-4 w-4 rounded-full border-2 border-white shadow-lg"
+                  style={{ backgroundColor: settings.markerColor }}
+                >
+                  {/* Pulse effect ring */}
+                  <div
+                    className="absolute inset-0 rounded-full animate-ping opacity-30"
+                    style={{ backgroundColor: settings.markerColor }}
+                  />
+                </div>
+              )}
+            </MarkerContent>
+          </MapMarker>
+        )}
+
+        {/* Built-in mapcn controls for zoom */}
+        <MapcnControls
+          position="top-left"
+          showZoom={true}
+          showCompass={true}
+          showLocate={true}
+          showFullscreen={true}
+        />
+
+        {/* Map ref capture component */}
+        <MapRefCapture mapRef={mapRef} />
+      </Map>
+
+      {/* Custom controls overlay with GPS-specific functionality */}
+      <MapControls mapRef={mapRef} />
 
       {/* Connection status overlay */}
       {!isConnected && (
@@ -286,14 +326,19 @@ export function MapView() {
   );
 }
 
-// Helper: Convert hex color to RGB array
-function hexToRgb(hex: string): [number, number, number] {
-  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-  return result
-    ? [
-        parseInt(result[1], 16),
-        parseInt(result[2], 16),
-        parseInt(result[3], 16),
-      ]
-    : [59, 130, 246]; // Default blue
+// Helper component to capture map ref
+function MapRefCapture({
+  mapRef,
+}: {
+  mapRef: React.MutableRefObject<MapLibreGL.Map | null>;
+}) {
+  const { map, isLoaded } = useMap();
+
+  useEffect(() => {
+    if (isLoaded && map) {
+      mapRef.current = map;
+    }
+  }, [map, isLoaded, mapRef]);
+
+  return null;
 }

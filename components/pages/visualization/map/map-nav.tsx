@@ -10,7 +10,8 @@ interface NavItem {
 }
 
 const navItems: NavItem[] = [
-  { title: "Map", href: "/visualization/map" },
+  { title: "GPS Map", href: "/visualization/map" },
+  { title: "ROS Map", href: "/visualization/map/ros-map" },
   { title: "Settings", href: "/visualization/map/settings" },
 ];
 
@@ -22,9 +23,10 @@ export function MapNav() {
       <div className="flex h-14 items-center px-4">
         <div className="flex gap-6">
           {navItems.map((item) => {
-            // Exact match for Map (base route), prefix match for Settings
+            // Exact match for GPS Map and ROS Map, prefix match for Settings
             const isActive =
-              item.href === "/visualization/map"
+              item.href === "/visualization/map" ||
+              item.href === "/visualization/map/ros-map"
                 ? pathname === item.href
                 : pathname?.startsWith(item.href);
 
