@@ -9,8 +9,8 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { RefreshCw } from "lucide-react";
-import { SettingsSection } from "@/components/pages/settings/settings-section";
-import { SettingsField } from "@/components/pages/settings/settings-field";
+import { SettingsSection } from "@/components/pages/rosbag/settings/settings-section";
+import { SettingsField } from "@/components/pages/rosbag/settings/settings-field";
 import type { Scene3DSettings, TopicConfig } from "@/lib/3d/types";
 import { TopicItem } from "./topic-item";
 

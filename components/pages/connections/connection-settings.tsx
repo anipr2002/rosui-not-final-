@@ -88,6 +88,7 @@ export function ConnectionSettings() {
   // Zustand store for global connection state
   const {
     connectionState,
+    setConnecting,
     setConnected,
     setDisconnected,
     setTopics,
@@ -109,6 +110,7 @@ export function ConnectionSettings() {
   // Handle connect
   const onConnect = useCallback(async () => {
     setLocalError(null);
+    setConnecting(true); // Sync with global store
     setConnection((prev) => ({
       ...prev,
       status: "connecting",
@@ -151,6 +153,7 @@ export function ConnectionSettings() {
       }
     } catch (error) {
       const err = error instanceof Error ? error : new Error(String(error));
+      setConnecting(false); // Reset global connecting state on error
       setConnection((prev) => ({
         ...prev,
         status: "error",
@@ -158,7 +161,7 @@ export function ConnectionSettings() {
       }));
       setLocalError(err.message);
     }
-  }, [desired, setConnected, setTopics]);
+  }, [desired, setConnecting, setConnected, setTopics]);
 
   // Handle disconnect
   const onDisconnect = useCallback(() => {
@@ -247,12 +250,20 @@ export function ConnectionSettings() {
 
   // Listen for connection events
   useEffect(() => {
-    const unsubConnected = connectionManager.on("connected", () => {
+    const unsubConnected = connectionManager.on("connected", (data) => {
+      const eventData = data as
+        | { name: string; type: "rosbridge" | "foxglove" }
+        | undefined;
       setConnection((prev) => ({
         ...prev,
         status: "connected",
+        transport: eventData?.type || prev.transport,
         reconnectAttempts: 0,
       }));
+      // Sync with global store
+      if (eventData?.type) {
+        setConnected(eventData.type);
+      }
     });
 
     const unsubDisconnected = connectionManager.on("disconnected", () => {
@@ -290,6 +301,7 @@ export function ConnectionSettings() {
     connection.status,
     incrementReconnectAttempts,
     setDisconnected,
+    setConnected,
   ]);
 
   return (
@@ -398,7 +410,7 @@ export function ConnectionSettings() {
                       variant="default"
                       onClick={onConnect}
                       disabled={!canConnect || isConnecting}
-                      className={cn(isConnecting ? "hidden" : "")}
+                      className={cn(isConnecting ? "hidden" : "px-4")}
                     >
                       {isConnecting ? "Connecting…" : "Connect"}
                     </CeramicButton>
@@ -407,7 +419,7 @@ export function ConnectionSettings() {
                       variant="destructive"
                       onClick={onDisconnect}
                       disabled={isConnecting}
-                      className="w-fit"
+                      className="w-fit px-4"
                     >
                       Disconnect
                     </CeramicButton>

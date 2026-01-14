@@ -35,6 +35,33 @@ export class ConnectionManager {
     });
   }
 
+  /**
+   * Formats an unknown error into a readable message.
+   * Handles ROSLIB error events which are DOM Events, not Error objects.
+   */
+  private formatError(error: unknown): string {
+    if (error instanceof Error) {
+      return error.message;
+    }
+    // DOM Event from WebSocket (e.g., connection refused)
+    if (error && typeof error === "object") {
+      // Check for common Event properties
+      if ("type" in error && (error as { type: string }).type === "error") {
+        return "WebSocket connection failed - is rosbridge/foxglove_bridge running?";
+      }
+      if (
+        "message" in error &&
+        typeof (error as { message: unknown }).message === "string"
+      ) {
+        return (error as { message: string }).message;
+      }
+    }
+    if (typeof error === "string") {
+      return error;
+    }
+    return "Unknown connection error";
+  }
+
   async connect(config: ConnectionConfig): Promise<ROSLIB.Ros> {
     const connectionState: ConnectionState = {
       isConnected: false,
@@ -70,8 +97,9 @@ export class ConnectionManager {
         connection = await this.connectRosbridge(config);
         connectionState.activeBridgeType = "rosbridge";
       } catch (error) {
-        this.emit("error", { config, error });
-        throw new Error(`All connection attempts failed: ${error}`);
+        const errorMessage = this.formatError(error);
+        this.emit("error", { config, error: new Error(errorMessage) });
+        throw new Error(`Connection failed: ${errorMessage}`);
       }
     }
 

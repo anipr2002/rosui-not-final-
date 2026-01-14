@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useMemo, useRef, useState, useEffect } from "react";
-import { SettingsSection } from "@/components/pages/settings/settings-section";
-import { SettingsField } from "@/components/pages/settings/settings-field";
+import { SettingsSection } from "@/components/pages/rosbag/settings/settings-section";
+import { SettingsField } from "@/components/pages/rosbag/settings/settings-field";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -47,7 +47,9 @@ export function ImageSettings() {
     settings.throttleRate
   );
   const [localPriority, setLocalPriority] = useState(settings.priority);
-  const [localShowInspector, setLocalShowInspector] = useState(settings.showInspector);
+  const [localShowInspector, setLocalShowInspector] = useState(
+    settings.showInspector
+  );
   const [localShowControls, setLocalShowControls] = useState(
     settings.showControls
   );

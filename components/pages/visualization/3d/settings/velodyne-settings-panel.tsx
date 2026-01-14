@@ -6,8 +6,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { SettingsSection } from "@/components/pages/settings/settings-section";
-import { SettingsField } from "@/components/pages/settings/settings-field";
+import { SettingsSection } from "@/components/pages/rosbag/settings/settings-section";
+import { SettingsField } from "@/components/pages/rosbag/settings/settings-field";
 import type {
   VelodyneScanTopicConfig,
   TopicConfig,

@@ -16,7 +16,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { Box, Plus, Trash2 } from "lucide-react";
-import { SettingsSection } from "@/components/pages/settings/settings-section";
+import { SettingsSection } from "@/components/pages/rosbag/settings/settings-section";
 import type {
   URDFLayerConfig,
   URDFSourceType,

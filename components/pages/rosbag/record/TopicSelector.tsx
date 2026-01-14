@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
-import { SettingsSection } from "@/components/pages/settings/settings-section";
-import { SettingsField } from "@/components/pages/settings/settings-field";
+import { SettingsSection } from "@/components/pages/rosbag/settings/settings-section";
+import { SettingsField } from "@/components/pages/rosbag/settings/settings-field";
 import { connectionManager } from "@/lib/connections/ConnectionManager";
 import { useConnectionStore } from "@/lib/stores/connectionStore";
 import { useRecordingStore } from "@/lib/stores/recordingStore";
@@ -30,11 +30,11 @@ interface TopicWithType {
 export function TopicSelector() {
   const connectionState = useConnectionStore((s) => s.connectionState);
   const isConnected = connectionState.isConnected;
-  
+
   const selectedTopics = useRecordingStore((s) => s.selectedTopics);
   const setSelectedTopics = useRecordingStore((s) => s.setSelectedTopics);
   const status = useRecordingStore((s) => s.status);
-  
+
   const [availableTopics, setAvailableTopics] = useState<TopicWithType[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -106,7 +106,7 @@ export function TopicSelector() {
   const toggleTopic = useCallback(
     (topicItem: TopicWithType) => {
       if (isRecording) return;
-      
+
       if (isSelected(topicItem.topic)) {
         setSelectedTopics(
           selectedTopics.filter((t) => t.topic !== topicItem.topic)
@@ -124,23 +124,23 @@ export function TopicSelector() {
   // Select all filtered topics
   const selectAll = useCallback(() => {
     if (isRecording) return;
-    
+
     const newTopics = filteredTopics.map((t) => ({
       topic: t.topic,
       messageType: t.type,
     }));
-    
+
     // Merge with existing, avoiding duplicates
     const existingTopicNames = new Set(selectedTopics.map((t) => t.topic));
     const toAdd = newTopics.filter((t) => !existingTopicNames.has(t.topic));
-    
+
     setSelectedTopics([...selectedTopics, ...toAdd]);
   }, [isRecording, filteredTopics, selectedTopics, setSelectedTopics]);
 
   // Deselect all filtered topics
   const deselectAll = useCallback(() => {
     if (isRecording) return;
-    
+
     const filteredTopicNames = new Set(filteredTopics.map((t) => t.topic));
     setSelectedTopics(
       selectedTopics.filter((t) => !filteredTopicNames.has(t.topic))
@@ -221,7 +221,9 @@ export function TopicSelector() {
               disabled={isLoading || !isConnected}
               className="h-8"
             >
-              <RefreshCw className={cn("h-4 w-4 mr-1.5", isLoading && "animate-spin")} />
+              <RefreshCw
+                className={cn("h-4 w-4 mr-1.5", isLoading && "animate-spin")}
+              />
               Refresh
             </Button>
           </div>
@@ -289,7 +291,9 @@ export function TopicSelector() {
         ) : filteredTopics.length === 0 ? (
           <div className="px-4 py-8 text-center text-muted-foreground">
             <p className="text-sm">
-              {searchQuery ? "No topics match the filter" : "No topics available"}
+              {searchQuery
+                ? "No topics match the filter"
+                : "No topics available"}
             </p>
           </div>
         ) : (

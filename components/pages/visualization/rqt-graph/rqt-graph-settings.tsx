@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useMemo, useRef, useState } from "react";
-import { SettingsSection } from "@/components/pages/settings/settings-section";
-import { SettingsField } from "@/components/pages/settings/settings-field";
+import { SettingsSection } from "@/components/pages/rosbag/settings/settings-section";
+import { SettingsField } from "@/components/pages/rosbag/settings/settings-field";
 import { Input } from "@/components/ui/input";
 import {
   Select,

@@ -3,15 +3,23 @@
 import React, { useCallback, useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { SettingsSection } from "@/components/pages/settings/settings-section";
-import { SettingsField } from "@/components/pages/settings/settings-field";
+import { SettingsSection } from "@/components/pages/rosbag/settings/settings-section";
+import { SettingsField } from "@/components/pages/rosbag/settings/settings-field";
 import { useRecordingStore } from "@/lib/stores/recordingStore";
-import { Download, Cloud, HardDrive, FileText, Check, Pencil } from "lucide-react";
+import {
+  Download,
+  Cloud,
+  HardDrive,
+  FileText,
+  Check,
+  Pencil,
+} from "lucide-react";
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+  if (bytes < 1024 * 1024 * 1024)
+    return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
   return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
 }
 
@@ -43,8 +51,8 @@ export function RecordingActions() {
   const handleSaveEdit = () => {
     if (editedName.trim()) {
       // Ensure .mcap extension
-      const newFilename = editedName.trim().endsWith(".mcap") 
-        ? editedName.trim() 
+      const newFilename = editedName.trim().endsWith(".mcap")
+        ? editedName.trim()
         : `${editedName.trim()}.mcap`;
       setFilename(newFilename);
     }
@@ -105,7 +113,9 @@ export function RecordingActions() {
                 className="h-9 font-mono text-sm"
                 placeholder="recording_name"
               />
-              <span className="flex items-center text-sm text-muted-foreground">.mcap</span>
+              <span className="flex items-center text-sm text-muted-foreground">
+                .mcap
+              </span>
             </div>
           ) : (
             <button
@@ -113,7 +123,9 @@ export function RecordingActions() {
               className="flex items-center gap-2 px-3 py-2 w-full text-left rounded-md border border-input bg-background hover:bg-accent hover:text-accent-foreground transition-colors"
             >
               <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
-              <span className="font-mono text-sm truncate flex-1">{filename}</span>
+              <span className="font-mono text-sm truncate flex-1">
+                {filename}
+              </span>
               <Pencil className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
             </button>
           )}
@@ -143,11 +155,7 @@ export function RecordingActions() {
           </div>
 
           {/* Download button */}
-          <Button
-            onClick={handleDownload}
-            size="lg"
-            className="w-full gap-2"
-          >
+          <Button onClick={handleDownload} size="lg" className="w-full gap-2">
             <Download className="h-5 w-5" />
             Download MCAP File
           </Button>
@@ -166,8 +174,8 @@ export function RecordingActions() {
               Cloud Upload Coming Soon
             </h4>
             <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-              Upload your recordings to cloud storage for easy access from anywhere.
-              This feature is currently under development.
+              Upload your recordings to cloud storage for easy access from
+              anywhere. This feature is currently under development.
             </p>
           </div>
         </div>

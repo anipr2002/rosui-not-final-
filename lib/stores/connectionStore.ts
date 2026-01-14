@@ -8,8 +8,10 @@ interface ConnectionStore {
   connectionState: ConnectionState;
   config: ConnectionConfig | null;
   availableTopics: Array<{ name: string; type: string }>;
+  isConnecting: boolean;
 
   // Actions
+  setConnecting: (connecting: boolean) => void;
   setConnected: (bridgeType: BridgeType) => void;
   setDisconnected: () => void;
   setConfig: (config: ConnectionConfig) => void;
@@ -35,10 +37,14 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
   connectionState: initialState,
   config: null,
   availableTopics: [],
+  isConnecting: false,
 
   // Actions
+  setConnecting: (connecting) => set({ isConnecting: connecting }),
+
   setConnected: (bridgeType) =>
     set((state) => ({
+      isConnecting: false,
       connectionState: {
         ...state.connectionState,
         isConnected: true,
@@ -50,9 +56,11 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
 
   setDisconnected: () =>
     set((state) => ({
+      isConnecting: false,
       connectionState: {
         ...state.connectionState,
         isConnected: false,
+        reconnectAttempts: 0,
       },
     })),
 
@@ -111,5 +119,6 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
       connectionState: initialState,
       config: null,
       availableTopics: [],
+      isConnecting: false,
     }),
 }));
