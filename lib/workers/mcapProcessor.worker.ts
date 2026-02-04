@@ -4,6 +4,7 @@
 import { McapIndexedReader, McapTypes } from "@mcap/core";
 import * as Comlink from "comlink";
 import { loadDecompressHandlers } from "../mcap/decompressHandlers";
+import { HttpRangeReadable } from "../mcap/HttpRangeReadable";
 import { parse as parseRosMsgDef } from "@foxglove/rosmsg";
 import { MessageReader } from "@foxglove/rosmsg-serialization";
 
@@ -127,12 +128,173 @@ class McapProcessor {
   }
 
   async loadFromUrl(url: string): Promise<LoadResult> {
+    console.log(`[McapProcessor] Loading MCAP from URL: ${url}`);
+
+    // First, get the file size to decide on loading strategy
+    const fileSize = await this.getRemoteFileSize(url);
+    console.log(
+      `[McapProcessor] Remote file size: ${this.formatBytes(fileSize)}`
+    );
+
+    // Threshold for switching to streaming mode
+    // Files under this size are downloaded fully (more efficient for smaller files)
+    // Files over this size use streaming to prevent memory exhaustion
+    const STREAMING_THRESHOLD = 500 * 1024 * 1024; // 500 MB
+
+    if (fileSize < STREAMING_THRESHOLD) {
+      console.log(
+        `[McapProcessor] File size < ${this.formatBytes(STREAMING_THRESHOLD)}, using full download mode`
+      );
+      return this.loadFromUrlFull(url);
+    } else {
+      console.log(
+        `[McapProcessor] File size >= ${this.formatBytes(STREAMING_THRESHOLD)}, using streaming mode`
+      );
+      return this.loadFromUrlStreaming(url, fileSize);
+    }
+  }
+
+  /**
+   * Get file size from remote URL using HTTP HEAD or Range request
+   */
+  private async getRemoteFileSize(url: string): Promise<number> {
+    // Try range request first (more reliable for CDNs)
+    const response = await fetch(url, {
+      method: "GET",
+      headers: { Range: "bytes=0-0" },
+    });
+
+    if (response.status === 206) {
+      const contentRange = response.headers.get("content-range");
+      if (contentRange) {
+        const match =
+          contentRange.match(/bytes\s+\d+-\d+\/(\d+)/i) ||
+          contentRange.match(/\/(\d+)$/);
+        if (match && match[1]) {
+          return parseInt(match[1], 10);
+        }
+      }
+    }
+
+    // Fallback to HEAD request
+    const headResponse = await fetch(url, { method: "HEAD" });
+    const contentLength = headResponse.headers.get("content-length");
+    if (contentLength) {
+      return parseInt(contentLength, 10);
+    }
+
+    // If we can't determine size, assume it's large and use streaming
+    console.warn(
+      "[McapProcessor] Could not determine file size, defaulting to streaming mode"
+    );
+    return McapProcessor.STREAMING_THRESHOLD + 1;
+  }
+
+  /**
+   * Load MCAP file by downloading it fully into memory
+   * More efficient for files under ~500MB
+   */
+  private async loadFromUrlFull(url: string): Promise<LoadResult> {
+    console.log("[McapProcessor] Downloading entire file...");
+
     const response = await fetch(url);
     if (!response.ok) {
       throw new Error(`Failed to fetch MCAP: ${response.statusText}`);
     }
+
     const buffer = await response.arrayBuffer();
+    console.log(
+      `[McapProcessor] Downloaded ${this.formatBytes(buffer.byteLength)}`
+    );
+
     return this.loadFromArrayBuffer(buffer);
+  }
+
+  /**
+   * Load MCAP file using HTTP range requests for streaming
+   * Required for files over ~500MB to prevent memory exhaustion
+   */
+  private async loadFromUrlStreaming(
+    url: string,
+    fileSize: number
+  ): Promise<LoadResult> {
+    console.log("[McapProcessor] Using HTTP range streaming...");
+
+    // Create streaming readable that fetches on-demand via HTTP range requests
+    const readable = new HttpRangeReadable(url, {
+      enableCache: true,
+      maxCacheSize: 100 * 1024 * 1024, // 100MB cache for large files
+      onProgress: (phase) => {
+        console.log(`[McapProcessor] ${phase}`);
+      },
+    });
+
+    // Initialize (we already know the file size)
+    await readable.initialize();
+
+    // Load decompression handlers
+    console.log("[McapProcessor] Loading decompression handlers...");
+    const decompressHandlers = await loadDecompressHandlers();
+    console.log("[McapProcessor] Decompression handlers loaded");
+
+    // Initialize McapIndexedReader with streaming readable
+    // This only fetches header + footer/index, NOT the entire file
+    console.log(
+      "[McapProcessor] Initializing McapIndexedReader with streaming..."
+    );
+    this.reader = await McapIndexedReader.Initialize({
+      readable,
+      decompressHandlers,
+    });
+    console.log(
+      "[McapProcessor] McapIndexedReader initialized (streaming mode)"
+    );
+
+    // Log stats from streaming reader
+    const stats = readable.getStats();
+    console.log(
+      `[McapProcessor] Streaming stats - Initial requests: ${stats.requests}, ` +
+        `Downloaded: ${this.formatBytes(stats.bytesDownloaded)} of ${this.formatBytes(fileSize)} total`
+    );
+
+    // Log chunk info to see compression types
+    if (this.reader.chunkIndexes) {
+      const compressionTypes = new Set<string>();
+      for (const chunk of this.reader.chunkIndexes) {
+        compressionTypes.add(chunk.compression || "none");
+      }
+      console.log(
+        `[McapProcessor] Chunk compression types found: ${[...compressionTypes].join(", ") || "none"}`
+      );
+    }
+
+    // Store channel and schema maps for later use
+    this.channelsById = new Map(this.reader.channelsById);
+    this.schemasById = new Map(this.reader.schemasById);
+
+    console.log(
+      `[McapProcessor] Found ${this.channelsById.size} channels, ${this.schemasById.size} schemas`
+    );
+
+    // Initialize message readers for ROS schemas
+    this.initializeMessageReaders();
+
+    // Build topic index
+    return this.buildIndex();
+  }
+
+  // Reference for streaming threshold (used in getRemoteFileSize fallback)
+  private static readonly STREAMING_THRESHOLD = 500 * 1024 * 1024;
+
+  /**
+   * Format bytes for logging
+   */
+  private formatBytes(bytes: number): string {
+    if (bytes === 0) return "0 B";
+    const k = 1024;
+    const sizes = ["B", "KB", "MB", "GB", "TB"];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
   }
 
   private async buildIndex(): Promise<LoadResult> {

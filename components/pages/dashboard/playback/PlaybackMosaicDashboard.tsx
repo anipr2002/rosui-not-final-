@@ -3,7 +3,7 @@
 
 "use client";
 
-import React, { useCallback, useEffect } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   Mosaic,
   MosaicContext,
@@ -26,6 +26,8 @@ import {
   Maximize2,
   X,
   Settings,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { panelRegistry } from "@/lib/panels/registry";
 import { cn } from "@/lib/utils";
@@ -248,7 +250,7 @@ function PanelToolbar({
           size="icon"
           className="size-7"
           title="Split Vertical"
-          onClick={() => onSplit(panelId, path, "row")}
+          onClick={() => onSplit(panelId, path, "column")}
         >
           <SplitSquareVertical className="size-4" />
           <span className="sr-only">Split Vertical</span>
@@ -261,7 +263,7 @@ function PanelToolbar({
           size="icon"
           className="size-7"
           title="Split Horizontal"
-          onClick={() => onSplit(panelId, path, "column")}
+          onClick={() => onSplit(panelId, path, "row")}
         >
           <SplitSquareVertical className="size-4 rotate-90" />
           <span className="sr-only">Split Horizontal</span>
@@ -352,6 +354,9 @@ export function PlaybackMosaicDashboard() {
   useEffect(() => {
     initializePanelRegistry();
   }, []);
+
+  // Distraction-free mode state
+  const [isDistractionFree, setIsDistractionFree] = useState(false);
 
   // Handle adding a new panel to the layout
   const handleAddPanel = useCallback(
@@ -461,14 +466,16 @@ export function PlaybackMosaicDashboard() {
           title=""
           toolbarControls={<></>}
           draggable={false}
-          renderToolbar={() => (
-            <MemoPanelToolbar
-              panelId={id}
-              panelType={panel.type}
-              onClose={handleRemovePanel}
-              onSplit={handleSplitPanel}
-            />
-          )}
+          renderToolbar={() =>
+            isDistractionFree ? null : (
+              <MemoPanelToolbar
+                panelId={id}
+                panelType={panel.type}
+                onClose={handleRemovePanel}
+                onSplit={handleSplitPanel}
+              />
+            )
+          }
           renderPreview={() => (
             <div className="mosaic-preview">
               <div className="mosaic-window-toolbar">
@@ -492,7 +499,7 @@ export function PlaybackMosaicDashboard() {
         </MosaicWindow>
       );
     },
-    [getPanel, handleRemovePanel, handleSplitPanel]
+    [getPanel, handleRemovePanel, handleSplitPanel, isDistractionFree]
   );
 
   return (
@@ -503,7 +510,24 @@ export function PlaybackMosaicDashboard() {
           <h1 className="text-xl font-semibold">Playback Dashboard</h1>
           <FileInfo />
         </div>
-        <PanelSelector onSelect={handleAddPanel} />
+        <div className="flex items-center gap-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8"
+            title={
+              isDistractionFree ? "Show panel toolbars" : "Hide panel toolbars"
+            }
+            onClick={() => setIsDistractionFree(!isDistractionFree)}
+          >
+            {isDistractionFree ? (
+              <Eye className="size-4" />
+            ) : (
+              <EyeOff className="size-4" />
+            )}
+          </Button>
+          <PanelSelector onSelect={handleAddPanel} />
+        </div>
       </div>
 
       {/* Mosaic Area */}

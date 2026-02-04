@@ -95,11 +95,21 @@ export class PlaybackEngine {
     this.processLoadResult(result);
   }
 
-  async loadUrl(url: string): Promise<void> {
+  async loadUrl(
+    url: string,
+    onProgress?: (progress: number, phase: string) => void
+  ): Promise<void> {
     await this.initWorker();
 
+    // Report phases (worker callbacks can't be cloned for postMessage)
+    onProgress?.(0, "Connecting...");
+
+    onProgress?.(10, "Downloading file...");
     const result = await this.processor!.loadFromUrl(url);
+
+    onProgress?.(90, "Processing...");
     this.processLoadResult(result);
+    onProgress?.(100, "Complete");
   }
 
   private async initWorker(): Promise<void> {

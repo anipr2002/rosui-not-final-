@@ -20,6 +20,12 @@ interface PlaybackStoreState {
   /** Loading state */
   isLoading: boolean;
 
+  /** Loading progress (0-100) - null if indeterminate */
+  loadingProgress: number | null;
+
+  /** Loading phase description */
+  loadingPhase: string;
+
   /** Error message if any */
   error: string | null;
 
@@ -35,7 +41,7 @@ interface PlaybackStoreActions {
   loadFile: (file: File) => Promise<void>;
 
   /** Load an MCAP from URL */
-  loadUrl: (url: string) => Promise<void>;
+  loadUrl: (url: string, fileName?: string) => Promise<void>;
 
   /** Start playback */
   play: () => void;
@@ -70,6 +76,8 @@ const initialState: PlaybackStoreState = {
   engine: null,
   state: null,
   isLoading: false,
+  loadingProgress: null,
+  loadingPhase: "",
   error: null,
   fileName: null,
   topics: [],
@@ -115,16 +123,33 @@ export const usePlaybackStore = create<PlaybackStore>((set, get) => ({
     }
   },
 
-  loadUrl: async (url) => {
+  loadUrl: async (url, fileName) => {
     // Dispose previous engine
     get().engine?.dispose();
 
-    const fileName = url.split("/").pop() ?? "remote.mcap";
+    // Use provided name, or extract from URL (remove query params)
+    let displayName = fileName;
+    if (!displayName) {
+      try {
+        const urlObj = new URL(url);
+        const pathPart = urlObj.pathname.split("/").pop() || "remote.mcap";
+        // If it looks like a UUID, just use "Loading..." instead
+        if (/^[0-9a-f-]{36}$/i.test(pathPart)) {
+          displayName = "remote file";
+        } else {
+          displayName = pathPart;
+        }
+      } catch {
+        displayName = "remote file";
+      }
+    }
 
     set({
       isLoading: true,
+      loadingProgress: null,
+      loadingPhase: "Connecting...",
       error: null,
-      fileName,
+      fileName: displayName,
       topics: [],
     });
 
@@ -135,17 +160,31 @@ export const usePlaybackStore = create<PlaybackStore>((set, get) => ({
         set({ state });
       });
 
-      await engine.loadUrl(url);
+      // Update phase before loading
+      set({ loadingPhase: "Downloading...", loadingProgress: 0 });
+
+      await engine.loadUrl(url, (progress, phase) => {
+        set({
+          loadingProgress: progress,
+          loadingPhase: phase,
+        });
+      });
+
+      set({ loadingPhase: "Processing..." });
 
       set({
         engine,
         isLoading: false,
+        loadingProgress: null,
+        loadingPhase: "",
         topics: engine.getTopicInfo(),
       });
     } catch (error) {
       set({
         error: error instanceof Error ? error.message : "Failed to load URL",
         isLoading: false,
+        loadingProgress: null,
+        loadingPhase: "",
         engine: null,
       });
     }

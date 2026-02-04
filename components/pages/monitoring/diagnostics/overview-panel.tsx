@@ -11,6 +11,7 @@ import {
 import { useConnectionStore } from "@/lib/stores/connectionStore";
 import { DiagnosticLevel, getLevelName } from "./types";
 import { StatusCard, StatusCardGrid } from "./status-card";
+import { MonitorsPanel } from "./monitors-panel";
 import { DiagnosticLevelBadge, LevelDot } from "./diagnostic-level-badge";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -44,14 +45,15 @@ export function OverviewPanel() {
   const [searchQuery, setSearchQuery] = useState("");
   const [levelFilter, setLevelFilter] = useState<LevelFilter>("all");
   const [expandedComponents, setExpandedComponents] = useState<Set<string>>(
-    new Set()
+    new Set(),
   );
 
   const totalComponents = Object.values(levelCounts).reduce((a, b) => a + b, 0);
 
   // Get critical issues (errors and warnings)
   const criticalIssues = components.filter(
-    (c) => c.level === DiagnosticLevel.ERROR || c.level === DiagnosticLevel.WARN
+    (c) =>
+      c.level === DiagnosticLevel.ERROR || c.level === DiagnosticLevel.WARN,
   );
 
   // Filter components based on search and level
@@ -74,7 +76,7 @@ export function OverviewPanel() {
 
   const getStatusDetails = (hardwareId: string, name: string) => {
     return rawStatuses.find(
-      (s) => s.hardware_id === hardwareId && s.name === name
+      (s) => s.hardware_id === hardwareId && s.name === name,
     );
   };
 
@@ -101,7 +103,7 @@ export function OverviewPanel() {
   return (
     <div className="p-6 space-y-6">
       {/* Overall Health Card */}
-      <div
+      {/* <div
         className={cn(
           "rounded-xl p-6 border",
           overallHealth === DiagnosticLevel.OK &&
@@ -111,7 +113,7 @@ export function OverviewPanel() {
           overallHealth === DiagnosticLevel.ERROR &&
             "bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800",
           overallHealth === DiagnosticLevel.STALE &&
-            "bg-gray-50 dark:bg-gray-800/50 border-gray-200 dark:border-gray-700"
+            "bg-gray-50 dark:bg-gray-800/50 border-gray-200 dark:border-gray-700",
         )}
       >
         <div className="flex items-center justify-between">
@@ -126,7 +128,7 @@ export function OverviewPanel() {
                 overallHealth === DiagnosticLevel.ERROR &&
                   "bg-red-100 dark:bg-red-900/50",
                 overallHealth === DiagnosticLevel.STALE &&
-                  "bg-gray-200 dark:bg-gray-700"
+                  "bg-gray-200 dark:bg-gray-700",
               )}
             >
               {overallHealth === DiagnosticLevel.OK && (
@@ -163,7 +165,7 @@ export function OverviewPanel() {
                 "h-4 w-4",
                 isSubscribed && isConnected
                   ? "text-emerald-500 animate-pulse"
-                  : "text-muted-foreground"
+                  : "text-muted-foreground",
               )}
             />
             <span className="text-sm text-muted-foreground">
@@ -171,35 +173,10 @@ export function OverviewPanel() {
             </span>
           </div>
         </div>
-      </div>
+      </div> */}
 
-      {/* Status Cards Grid */}
-      <StatusCardGrid>
-        <StatusCard
-          title="OK"
-          value={levelCounts[DiagnosticLevel.OK]}
-          level={DiagnosticLevel.OK}
-          subtitle="Components operating normally"
-        />
-        <StatusCard
-          title="Warnings"
-          value={levelCounts[DiagnosticLevel.WARN]}
-          level={DiagnosticLevel.WARN}
-          subtitle="Components with warnings"
-        />
-        <StatusCard
-          title="Errors"
-          value={levelCounts[DiagnosticLevel.ERROR]}
-          level={DiagnosticLevel.ERROR}
-          subtitle="Components with errors"
-        />
-        <StatusCard
-          title="Stale"
-          value={levelCounts[DiagnosticLevel.STALE]}
-          level={DiagnosticLevel.STALE}
-          subtitle="Components not reporting"
-        />
-      </StatusCardGrid>
+      {/* Monitors Panel - replaces Status Cards Grid */}
+      <MonitorsPanel />
 
       {/* Active Issues Alert */}
       {criticalIssues.length > 0 && (
@@ -239,157 +216,11 @@ export function OverviewPanel() {
         </div>
       )}
 
-      {/* Components List */}
+      {/* Components List - HIDDEN FOR NOW
       <div className="rounded-xl border border-border bg-white dark:bg-background overflow-hidden">
-        {/* Components Header & Filters */}
-        <div className="px-4 py-3 border-b border-border bg-muted/30 space-y-3">
-          <h3 className="text-sm font-medium text-foreground flex items-center gap-2">
-            <Activity className="h-4 w-4" />
-            All Components ({filteredComponents.length})
-          </h3>
-
-          {/* Search */}
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search components..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 pr-9 h-8"
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-
-          {/* Level Filters */}
-          <div className="flex items-center gap-2">
-            <Filter className="h-4 w-4 text-muted-foreground" />
-            <div className="flex gap-1 flex-wrap">
-              {levelFilters.map((filter) => (
-                <Button
-                  key={filter.value}
-                  variant={levelFilter === filter.value ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setLevelFilter(filter.value)}
-                  className="h-6 text-xs"
-                >
-                  {filter.label}
-                </Button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Components List */}
-        <ScrollArea className="max-h-[400px]">
-          <div className="divide-y divide-border">
-            {filteredComponents.length === 0 ? (
-              <div className="p-8 text-center text-muted-foreground text-sm">
-                {components.length === 0
-                  ? "No diagnostic components received yet."
-                  : "No components match your filters."}
-              </div>
-            ) : (
-              filteredComponents.map((component) => {
-                const key = `${component.hardware_id}:${component.name}`;
-                const isExpanded = expandedComponents.has(key);
-                const details = getStatusDetails(
-                  component.hardware_id,
-                  component.name
-                );
-
-                return (
-                  <div key={key}>
-                    {/* Component Header */}
-                    <button
-                      onClick={() => toggleExpanded(key)}
-                      className="w-full px-4 py-3 flex items-center gap-3 hover:bg-muted/50 transition-colors text-left"
-                    >
-                      {isExpanded ? (
-                        <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
-                      ) : (
-                        <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
-                      )}
-                      <LevelDot level={component.level} />
-                      <div className="flex-1 min-w-0">
-                        <div className="text-sm font-medium text-foreground truncate">
-                          {component.name}
-                        </div>
-                        <div className="text-xs text-muted-foreground truncate">
-                          {component.hardware_id || "No hardware ID"}
-                        </div>
-                      </div>
-                      <DiagnosticLevelBadge level={component.level} size="sm" />
-                    </button>
-
-                    {/* Expanded Content */}
-                    {isExpanded && details && (
-                      <div className="px-4 pb-4 pl-12 space-y-3 bg-muted/20">
-                        {/* Message */}
-                        <div>
-                          <div className="text-xs font-medium text-muted-foreground mb-1">
-                            Message
-                          </div>
-                          <div className="text-sm text-foreground bg-muted/50 rounded-md p-2">
-                            {component.message || "No message"}
-                          </div>
-                        </div>
-
-                        {/* Key-Value Pairs */}
-                        {details.values.length > 0 && (
-                          <div>
-                            <div className="text-xs font-medium text-muted-foreground mb-2">
-                              Values ({details.values.length})
-                            </div>
-                            <div className="bg-muted/50 rounded-md overflow-hidden">
-                              <table className="w-full text-sm">
-                                <thead>
-                                  <tr className="border-b border-border">
-                                    <th className="text-left px-3 py-2 text-xs font-medium text-muted-foreground">
-                                      Key
-                                    </th>
-                                    <th className="text-left px-3 py-2 text-xs font-medium text-muted-foreground">
-                                      Value
-                                    </th>
-                                  </tr>
-                                </thead>
-                                <tbody className="divide-y divide-border">
-                                  {details.values.map((kv, idx) => (
-                                    <tr key={idx}>
-                                      <td className="px-3 py-2 font-mono text-xs text-foreground">
-                                        {kv.key}
-                                      </td>
-                                      <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
-                                        {kv.value}
-                                      </td>
-                                    </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Last Updated */}
-                        <div className="text-xs text-muted-foreground">
-                          Last updated:{" "}
-                          {new Date(component.lastUpdated).toLocaleTimeString()}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </ScrollArea>
+        ... component list code hidden ...
       </div>
+      */}
 
       {/* Empty State */}
       {!isConnected && totalComponents === 0 && (

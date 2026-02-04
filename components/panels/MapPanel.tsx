@@ -111,7 +111,7 @@ function MapPanelContent({
 
       addGpsPoint(point);
     },
-    [addGpsPoint]
+    [addGpsPoint],
   );
 
   // Subscribe to GPS topic (live mode)
@@ -135,7 +135,7 @@ function MapPanelContent({
       {
         throttleRate: storeSettings.throttleRate,
         priority: storeSettings.priority,
-      }
+      },
     );
 
     subscriptionRef.current = unsubscribe;
@@ -175,7 +175,7 @@ function MapPanelContent({
     const unsubscribe = playbackEngine.subscribe(
       storeSettings.gpsTopic,
       "sensor_msgs/NavSatFix",
-      handleGpsMessage
+      handleGpsMessage,
     );
 
     subscriptionRef.current = unsubscribe;
@@ -281,7 +281,7 @@ function MapPanelContent({
           ]
         : []),
     ],
-    [pathData, markerData, storeSettings.pathWidth, storeSettings.markerType]
+    [pathData, markerData, storeSettings.pathWidth, storeSettings.markerType],
   );
 
   // Get tile layer URL
@@ -294,7 +294,7 @@ function MapPanelContent({
       sources: {
         "raster-tiles": {
           type: "raster" as const,
-          tiles: [tileUrl],
+          tiles: [tileUrl].filter((t): t is string => !!t),
           tileSize: 256,
           attribution:
             storeSettings.tileLayer === "osm"
@@ -312,7 +312,7 @@ function MapPanelContent({
         },
       ],
     }),
-    [tileUrl, storeSettings.tileLayer]
+    [tileUrl, storeSettings.tileLayer],
   );
 
   return (
@@ -363,6 +363,17 @@ export function MapPanel({
   source,
   connectionName,
 }: PanelProps<MapPanelSettings>) {
+  // Ensure we only render on the client to avoid SSR validation issues
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  if (!isMounted) {
+    return null;
+  }
+
   return (
     <MapStoreProvider key={panelId}>
       <MapPanelContent
@@ -385,8 +396,3 @@ function hexToRgb(hex: string): [number, number, number] {
       ]
     : [59, 130, 246];
 }
-
-
-
-
-

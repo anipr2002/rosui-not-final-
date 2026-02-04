@@ -75,7 +75,7 @@ export const getFolderContents = query({
     const files = await ctx.db
       .query("files")
       .withIndex("byProjectParent", (q) =>
-        q.eq("projectId", args.projectId).eq("parentId", args.parentId)
+        q.eq("projectId", args.projectId).eq("parentId", args.parentId),
       )
       .collect();
 
@@ -116,12 +116,12 @@ export const createFile = mutation({
     const files = await ctx.db
       .query("files")
       .withIndex("byProjectParent", (q) =>
-        q.eq("projectId", args.projectId).eq("parentId", args.parentId)
+        q.eq("projectId", args.projectId).eq("parentId", args.parentId),
       )
       .collect();
 
     const existingFile = files.find(
-      (file) => file.name === args.name && file.type === "file"
+      (file) => file.name === args.name && file.type === "file",
     );
     if (existingFile) {
       throw new Error("File with same name already exists");
@@ -166,12 +166,12 @@ export const createFolder = mutation({
     const files = await ctx.db
       .query("files")
       .withIndex("byProjectParent", (q) =>
-        q.eq("projectId", args.projectId).eq("parentId", args.parentId)
+        q.eq("projectId", args.projectId).eq("parentId", args.parentId),
       )
       .collect();
 
     const existingFile = files.find(
-      (file) => file.name === args.name && file.type === "folder"
+      (file) => file.name === args.name && file.type === "folder",
     );
     if (existingFile) {
       throw new Error("Folder with same name already exists");
@@ -219,7 +219,7 @@ export const renameFile = mutation({
     const files = await ctx.db
       .query("files")
       .withIndex("byProjectParent", (q) =>
-        q.eq("projectId", project._id).eq("parentId", file.parentId)
+        q.eq("projectId", project._id).eq("parentId", file.parentId),
       )
       .collect();
 
@@ -227,11 +227,11 @@ export const renameFile = mutation({
       (file) =>
         file.name === args.newName &&
         file.type === file.type &&
-        file._id !== args.id
+        file._id !== args.id,
     );
     if (existingFile) {
       throw new Error(
-        `${file.type === "file" ? "File" : "Folder"} with same name already exists`
+        `${file.type === "file" ? "File" : "Folder"} with same name already exists`,
       );
     }
 
@@ -281,7 +281,7 @@ export const deleteFile = mutation({
         const children = await ctx.db
           .query("files")
           .withIndex("byProjectParent", (q) =>
-            q.eq("projectId", project._id).eq("parentId", fileId)
+            q.eq("projectId", project._id).eq("parentId", fileId),
           )
           .collect();
 

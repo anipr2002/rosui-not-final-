@@ -44,11 +44,11 @@ export const processMessage = inngest.createFunction(
 
     if (!internalKey) {
       throw new NonRetriableError(
-        "ROSUI_CONVEX_INTERNAL_KEY is not configured"
+        "ROSUI_CONVEX_INTERNAL_KEY is not configured",
       );
     }
 
-    await step.sleep("wait-for-ai-processing", "5s");
+    await step.sleep("wait-for-ai-processing", "50s");
 
     await step.run("update-assistant-message", async () => {
       await convex.mutation(api.system.updateMessageContent, {
@@ -57,5 +57,5 @@ export const processMessage = inngest.createFunction(
         content: "AI processed this message (TODO)",
       });
     });
-  }
+  },
 );

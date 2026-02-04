@@ -13,12 +13,16 @@ import {
   matchMetricType,
 } from "@/components/pages/monitoring/diagnostics/types";
 
+// Maximum history points to keep per component
+const MAX_HISTORY_POINTS = 50;
+
 interface DiagnosticsStore {
   // State
   settings: DiagnosticsSettings;
   components: Map<string, ComponentSummary>;
   rawStatuses: DiagnosticStatus[];
   resourceMetrics: ResourceMetrics;
+  healthHistory: Map<string, DiagnosticLevel[]>; // Track health history per component
   isSubscribed: boolean;
   lastUpdate: number | null;
 
@@ -56,6 +60,7 @@ export const useDiagnosticsStore = create<DiagnosticsStore>((set, get) => ({
   components: new Map(),
   rawStatuses: [],
   resourceMetrics: INITIAL_METRICS,
+  healthHistory: new Map(),
   isSubscribed: false,
   lastUpdate: null,
 
@@ -67,12 +72,13 @@ export const useDiagnosticsStore = create<DiagnosticsStore>((set, get) => ({
 
   addDiagnosticMessage: (statuses) => {
     const now = Date.now();
-    const { settings, resourceMetrics } = get();
+    const { settings, resourceMetrics, healthHistory } = get();
     const cutoffTime = now - settings.timeWindow * 1000;
 
-    // Update components map
+    // Update components map and health history
     const newComponents = new Map(get().components);
     const newMetrics = { ...resourceMetrics };
+    const newHealthHistory = new Map(healthHistory);
 
     for (const status of statuses) {
       // Update component summary
@@ -84,6 +90,15 @@ export const useDiagnosticsStore = create<DiagnosticsStore>((set, get) => ({
         message: status.message,
         lastUpdated: now,
       });
+
+      // Update health history for status bar
+      const history = newHealthHistory.get(key) || [];
+      history.push(status.level);
+      // Keep only last MAX_HISTORY_POINTS
+      if (history.length > MAX_HISTORY_POINTS) {
+        history.shift();
+      }
+      newHealthHistory.set(key, history);
 
       // Parse key-value pairs for metrics
       for (const kv of status.values) {
@@ -121,6 +136,7 @@ export const useDiagnosticsStore = create<DiagnosticsStore>((set, get) => ({
       components: newComponents,
       rawStatuses: statuses,
       resourceMetrics: newMetrics,
+      healthHistory: newHealthHistory,
       lastUpdate: now,
     });
   },
@@ -132,6 +148,7 @@ export const useDiagnosticsStore = create<DiagnosticsStore>((set, get) => ({
       components: new Map(),
       rawStatuses: [],
       resourceMetrics: INITIAL_METRICS,
+      healthHistory: new Map(),
       lastUpdate: null,
     }),
 
@@ -163,7 +180,7 @@ export const useFilteredComponents = () => {
   const showStale = useDiagnosticsStore((s) => s.settings.showStale);
 
   return Array.from(components.values()).filter(
-    (c) => showStale || c.level !== DiagnosticLevel.STALE
+    (c) => showStale || c.level !== DiagnosticLevel.STALE,
   );
 };
 

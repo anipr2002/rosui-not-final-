@@ -3,7 +3,7 @@
 
 import { MapPin } from "lucide-react";
 import type { PanelDefinition } from "../types";
-import { MapPanel } from "@/components/panels/MapPanel";
+import { MapPanelWrapper } from "@/components/panels/MapPanelWrapper";
 import {
   MapPanelSettings,
   DEFAULT_MAP_PANEL_SETTINGS,
@@ -14,7 +14,7 @@ export const mapPanelDefinition: PanelDefinition<MapPanelSettingsType> = {
   type: "map",
   title: "Map View",
   icon: MapPin,
-  component: MapPanel,
+  component: MapPanelWrapper,
   settingsComponent: MapPanelSettings,
   defaultSettings: DEFAULT_MAP_PANEL_SETTINGS,
   minWidth: 300,

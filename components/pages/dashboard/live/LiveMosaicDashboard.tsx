@@ -3,7 +3,7 @@
 
 "use client";
 
-import React, { useCallback, useEffect, useRef } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Mosaic,
   MosaicContext,
@@ -25,6 +25,8 @@ import {
   Maximize2,
   X,
   Settings,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { panelRegistry } from "@/lib/panels/registry";
 import { cn } from "@/lib/utils";
@@ -242,7 +244,7 @@ function PanelToolbar({
           size="icon"
           className="size-7"
           title="Split Vertical"
-          onClick={() => onSplit("row")}
+          onClick={() => onSplit("column")}
         >
           <SplitSquareVertical className="size-4" />
           <span className="sr-only">Split Vertical</span>
@@ -255,7 +257,7 @@ function PanelToolbar({
           size="icon"
           className="size-7"
           title="Split Horizontal"
-          onClick={() => onSplit("column")}
+          onClick={() => onSplit("row")}
         >
           <SplitSquareVertical className="size-4 rotate-90" />
           <span className="sr-only">Split Horizontal</span>
@@ -348,6 +350,9 @@ export function LiveMosaicDashboard() {
 
   // Track previous connection state for toast notifications
   const wasConnectedRef = useRef(isConnected);
+
+  // Distraction-free mode state
+  const [isDistractionFree, setIsDistractionFree] = useState(false);
   const prevReconnectRef = useRef(reconnectAttempts);
 
   // Initialize panel registry on mount
@@ -511,7 +516,24 @@ export function LiveMosaicDashboard() {
           <h1 className="text-xl font-semibold">Live Dashboard</h1>
           <ConnectionStatus connectionName={connectionName} />
         </div>
-        <PanelSelector onSelect={handleAddPanel} />
+        <div className="flex items-center gap-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8"
+            title={
+              isDistractionFree ? "Show panel toolbars" : "Hide panel toolbars"
+            }
+            onClick={() => setIsDistractionFree(!isDistractionFree)}
+          >
+            {isDistractionFree ? (
+              <Eye className="size-4" />
+            ) : (
+              <EyeOff className="size-4" />
+            )}
+          </Button>
+          <PanelSelector onSelect={handleAddPanel} />
+        </div>
       </div>
 
       {/* Disconnected Warning */}
@@ -535,16 +557,18 @@ export function LiveMosaicDashboard() {
                 title=""
                 toolbarControls={<></>}
                 draggable={false}
-                renderToolbar={() => (
-                  <PanelToolbar
-                    panelId={id}
-                    panelType={panel.type}
-                    onClose={() => handleRemovePanel(id)}
-                    onSplit={(direction) =>
-                      handleSplitPanel(id, path, direction)
-                    }
-                  />
-                )}
+                renderToolbar={() =>
+                  isDistractionFree ? null : (
+                    <PanelToolbar
+                      panelId={id}
+                      panelType={panel.type}
+                      onClose={() => handleRemovePanel(id)}
+                      onSplit={(direction) =>
+                        handleSplitPanel(id, path, direction)
+                      }
+                    />
+                  )
+                }
                 renderPreview={() => (
                   <div className="mosaic-preview">
                     <div className="mosaic-window-toolbar">

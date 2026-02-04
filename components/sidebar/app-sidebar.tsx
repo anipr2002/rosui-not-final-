@@ -101,7 +101,7 @@ const sidebarData = {
       items: [
         {
           title: "Bag Library",
-          url: "/rosbag/bag-library",
+          url: "/rosbag/library",
         },
         {
           title: "Record",
