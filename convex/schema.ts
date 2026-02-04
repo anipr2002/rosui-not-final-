@@ -22,7 +22,6 @@ export default defineSchema({
     exportStatus: v.optional(
       v.union(
         v.literal("completed"),
-        v.literal("exporting"),
         v.literal("failed"),
         v.literal("cancelled")
       )
