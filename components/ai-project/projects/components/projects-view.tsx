@@ -75,7 +75,7 @@ export default function ProjectsView() {
                 "bg-[#f9f9fb] dark:bg-sidebar rounded-xl p-1 shadow-inner",
                 "transition-all duration-200",
                 "hover:shadow-md",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0066ff] focus-visible:ring-offset-2"
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0066ff] focus-visible:ring-offset-2",
               )}
             >
               <div className="flex flex-col justify-between w-full bg-white dark:bg-background rounded-lg p-6 border shadow-sm group-hover:border-border/80 transition-colors overflow-hidden">
@@ -108,7 +108,7 @@ export default function ProjectsView() {
                 "bg-[#f9f9fb] dark:bg-sidebar rounded-xl p-1 shadow-inner",
                 "transition-all duration-200",
                 "hover:shadow-md",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0066ff] focus-visible:ring-offset-2"
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0066ff] focus-visible:ring-offset-2",
               )}
             >
               <div className="flex flex-col justify-between w-full bg-white dark:bg-background rounded-lg p-6 border shadow-sm group-hover:border-border/80 transition-colors overflow-hidden">
