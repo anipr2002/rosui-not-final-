@@ -71,7 +71,7 @@ export const DEFAULT_VIEW_SETTINGS: ViewSettings = {
 
 // ==================== URDF Layer Settings ====================
 
-export type URDFSourceType = "url" | "parameter" | "topic";
+export type URDFSourceType = "url" | "parameter" | "topic" | "file";
 export type URDFGeometryType = "auto" | "visual" | "collision";
 
 export interface URDFLayerConfig {
@@ -89,6 +89,15 @@ export interface URDFLayerConfig {
   assetBaseUrl: string; // Base URL for resolving package:// paths (e.g., http://localhost:8080)
   // Joint state animation (optional - for articulated robots)
   jointStateTopic: string; // Topic for sensor_msgs/JointState (e.g., /joint_states), empty to disable
+  // For file upload source type
+  urdfFileContent?: string; // Raw URDF XML string read from uploaded file
+  urdfFileName?: string; // Original filename for display
+  meshBlobUrls?: Record<string, string>; // Relative path -> blob URL mapping for mesh files
+  // Manual joint control (from slider panel)
+  manualJointValues?: Record<string, number>; // Joint name -> position value
+  // Frame axes visualization (TF-style arrows + rotation rings at joints)
+  showFrameAxes: boolean;
+  frameAxesScale: number;
 }
 
 export const DEFAULT_URDF_LAYER: Omit<URDFLayerConfig, "id"> = {
@@ -103,6 +112,8 @@ export const DEFAULT_URDF_LAYER: Omit<URDFLayerConfig, "id"> = {
   color: null,
   assetBaseUrl: "http://localhost:8080",
   jointStateTopic: "", // Empty by default - set to "/joint_states" for articulated robots
+  showFrameAxes: false,
+  frameAxesScale: 0.2,
 };
 
 export const DEFAULT_SCENE3D_SETTINGS: Scene3DSettings = {

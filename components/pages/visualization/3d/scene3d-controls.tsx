@@ -15,6 +15,7 @@ import {
   BarChart3,
   ChevronDown,
   ChevronUp,
+  Move3D,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -23,8 +24,20 @@ export function Scene3DControls() {
   const settings = store((s) => s.settings);
   const setSceneSettings = store((s) => s.setSceneSettings);
   const topicConfigs = store((s) => s.topicConfigs);
+  const urdfLayers = store((s) => s.urdfLayers);
+  const updateUrdfLayer = store((s) => s.updateUrdfLayer);
 
   const [showTopics, setShowTopics] = React.useState(false);
+
+  // Frame axes: on if any enabled URDF layer has it on
+  const hasUrdfLayers = urdfLayers.some((l) => l.enabled);
+  const frameAxesOn = urdfLayers.some((l) => l.enabled && l.showFrameAxes);
+  const toggleFrameAxes = () => {
+    const next = !frameAxesOn;
+    urdfLayers.forEach((l) => {
+      if (l.enabled) updateUrdfLayer(l.id, { showFrameAxes: next });
+    });
+  };
 
   // Get visible topics
   const visibleTopics = Array.from(topicConfigs.values()).filter(
@@ -153,6 +166,27 @@ export function Scene3DControls() {
                 Axes {settings.scene.showAxes ? "On" : "Off"}
               </TooltipContent>
             </Tooltip>
+
+            {hasUrdfLayers && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant={frameAxesOn ? "secondary" : "ghost"}
+                    size="icon"
+                    className={cn(
+                      "h-7 w-7",
+                      frameAxesOn && "bg-primary/10 text-primary"
+                    )}
+                    onClick={toggleFrameAxes}
+                  >
+                    <Move3D className="h-3.5 w-3.5" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="top">
+                  Frame Axes {frameAxesOn ? "On" : "Off"}
+                </TooltipContent>
+              </Tooltip>
+            )}
 
             <div className="w-px h-5 bg-border mx-0.5" />
 

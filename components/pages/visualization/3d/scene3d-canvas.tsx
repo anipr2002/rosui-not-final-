@@ -18,6 +18,8 @@ import { VelodyneScanRenderer } from "./renderers/velodyne-scan-renderer";
 import { MarkerRenderer } from "./renderers/marker-renderer";
 import { URDFRenderer } from "./renderers/urdf-renderer";
 import { Scene3DControls } from "./scene3d-controls";
+import { TfTreeMinimap } from "./tf-tree-minimap";
+import { JointControlPanel } from "./joint-control-panel";
 import type {
   TopicConfig,
   TransformTopicConfig,
@@ -335,6 +337,12 @@ export function Scene3DCanvas() {
 
       {/* Scene Controls */}
       <Scene3DControls />
+
+      {/* TF Tree Minimap */}
+      <TfTreeMinimap />
+
+      {/* Joint Control Panel */}
+      <JointControlPanel />
     </div>
   );
 }

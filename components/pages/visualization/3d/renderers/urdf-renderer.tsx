@@ -67,6 +67,186 @@ function resolvePackageUrl(
   return meshPath;
 }
 
+// ==================== Blob URL Mesh Resolution ====================
+
+function findBlobUrl(
+  meshPath: string,
+  blobUrls: Record<string, string>
+): string | null {
+  // Strip package:// or file:// prefix
+  let cleanPath = meshPath
+    .replace(/^package:\/\//, "")
+    .replace(/^file:\/\//, "");
+
+  // Try exact key match
+  for (const [key, url] of Object.entries(blobUrls)) {
+    if (key === cleanPath || key.endsWith("/" + cleanPath)) return url;
+  }
+
+  // Try matching by filename only
+  const filename = cleanPath.split("/").pop()!;
+  for (const [key, url] of Object.entries(blobUrls)) {
+    if (key.endsWith("/" + filename) || key === filename) return url;
+  }
+
+  // Try matching by suffix (e.g., "meshes/visual/body.stl")
+  const pathParts = cleanPath.split("/");
+  for (let i = 1; i < pathParts.length; i++) {
+    const suffix = pathParts.slice(i).join("/");
+    for (const [key, url] of Object.entries(blobUrls)) {
+      if (key.endsWith(suffix)) return url;
+    }
+  }
+
+  return null;
+}
+
+function resolveMeshUrl(
+  path: string,
+  config: URDFLayerConfig
+): string {
+  // For file uploads, look up in the blob URL map first
+  if (config.sourceType === "file" && config.meshBlobUrls) {
+    const blobUrl = findBlobUrl(path, config.meshBlobUrls);
+    if (blobUrl) {
+      console.log("[URDF] Resolved mesh from blob URL:", path);
+      return blobUrl;
+    }
+    console.warn("[URDF] Mesh not found in uploaded files:", path);
+  }
+  // Fall back to HTTP resolution
+  return resolvePackageUrl(path, config.assetBaseUrl, config.url);
+}
+
+// ==================== Frame Axes Helpers ====================
+
+function createFrameAxesGroup(scale: number): THREE.Group {
+  const group = new THREE.Group();
+  group.userData.isFrameAxes = true;
+
+  const headLength = scale * 0.2;
+  const headWidth = scale * 0.08;
+
+  // X axis - Red
+  group.add(
+    new THREE.ArrowHelper(
+      new THREE.Vector3(1, 0, 0),
+      new THREE.Vector3(0, 0, 0),
+      scale,
+      0xff0000,
+      headLength,
+      headWidth
+    )
+  );
+
+  // Y axis - Green
+  group.add(
+    new THREE.ArrowHelper(
+      new THREE.Vector3(0, 1, 0),
+      new THREE.Vector3(0, 0, 0),
+      scale,
+      0x00ff00,
+      headLength,
+      headWidth
+    )
+  );
+
+  // Z axis - Blue
+  group.add(
+    new THREE.ArrowHelper(
+      new THREE.Vector3(0, 0, 1),
+      new THREE.Vector3(0, 0, 0),
+      scale,
+      0x0000ff,
+      headLength,
+      headWidth
+    )
+  );
+
+  return group;
+}
+
+function createRotationRing(
+  axis: THREE.Vector3,
+  scale: number
+): THREE.Group {
+  const ringGroup = new THREE.Group();
+  ringGroup.userData.isFrameAxes = true;
+
+  const radius = scale * 0.6;
+  const segments = 48;
+  const arcAngle = Math.PI * 1.5; // 270-degree arc
+
+  // Build arc points
+  const points: THREE.Vector3[] = [];
+  for (let i = 0; i <= segments; i++) {
+    const angle = (i / segments) * arcAngle;
+    points.push(
+      new THREE.Vector3(Math.cos(angle) * radius, Math.sin(angle) * radius, 0)
+    );
+  }
+
+  const geometry = new THREE.BufferGeometry().setFromPoints(points);
+  const material = new THREE.LineBasicMaterial({
+    color: 0x00ff00,
+    linewidth: 2,
+  });
+  const arc = new THREE.Line(geometry, material);
+
+  // Small arrowhead at arc tip
+  const tipAngle = arcAngle;
+  const tipDir = new THREE.Vector3(
+    -Math.sin(tipAngle),
+    Math.cos(tipAngle),
+    0
+  ).normalize();
+  const tipPos = new THREE.Vector3(
+    Math.cos(tipAngle) * radius,
+    Math.sin(tipAngle) * radius,
+    0
+  );
+  const arrowHead = new THREE.ArrowHelper(
+    tipDir,
+    tipPos,
+    scale * 0.001,
+    0x00ff00,
+    scale * 0.12,
+    scale * 0.06
+  );
+  arc.add(arrowHead);
+
+  ringGroup.add(arc);
+
+  // Orient ring so its normal aligns with the joint axis
+  const defaultNormal = new THREE.Vector3(0, 0, 1);
+  const normalizedAxis = axis.clone().normalize();
+  if (defaultNormal.distanceTo(normalizedAxis) > 0.001) {
+    const quat = new THREE.Quaternion().setFromUnitVectors(
+      defaultNormal,
+      normalizedAxis
+    );
+    ringGroup.quaternion.copy(quat);
+  }
+
+  return ringGroup;
+}
+
+function disposeFrameAxes(objects: THREE.Object3D[]) {
+  objects.forEach((obj) => {
+    obj.parent?.remove(obj);
+    obj.traverse((c) => {
+      if (c instanceof THREE.Mesh || c instanceof THREE.Line) {
+        c.geometry?.dispose();
+        if (Array.isArray(c.material)) {
+          c.material.forEach((m) => m.dispose());
+        } else {
+          (c.material as THREE.Material)?.dispose();
+        }
+      }
+    });
+  });
+}
+
 // ==================== Material Factory ====================
 
 function createMaterial(
@@ -109,7 +289,7 @@ function URDFModel({ config }: URDFRendererProps) {
     };
   }, [scene]);
 
-  // Fetch URDF from URL, Topic, or Parameter based on sourceType
+  // Fetch URDF from URL, Topic, Parameter, or File based on sourceType
   useEffect(() => {
     if (!config.enabled) {
       setUrdfData(null);
@@ -247,6 +427,20 @@ function URDFModel({ config }: URDFRendererProps) {
           );
           setIsLoading(false);
         });
+    } else if (config.sourceType === "file") {
+      // File upload source - use stored file content directly
+      if (!config.urdfFileContent) {
+        setUrdfData(null);
+        return;
+      }
+
+      console.log(
+        "[URDF] Using uploaded file content, length:",
+        config.urdfFileContent.length
+      );
+      setIsLoading(true);
+      setError(null);
+      processUrdfData(config.urdfFileContent, false);
     }
 
     // Cleanup function
@@ -263,6 +457,7 @@ function URDFModel({ config }: URDFRendererProps) {
     config.topic,
     config.parameter,
     config.assetBaseUrl,
+    config.urdfFileContent,
   ]);
 
   // Parse and load URDF
@@ -307,12 +502,9 @@ function URDFModel({ config }: URDFRendererProps) {
         manager: THREE.LoadingManager,
         done: (mesh: THREE.Object3D) => void
       ) => {
-        const meshUrl = resolvePackageUrl(
-          path,
-          config.assetBaseUrl,
-          config.url
-        );
-        const extension = meshUrl.split(".").pop()?.toLowerCase();
+        const meshUrl = resolveMeshUrl(path, config);
+        // Derive extension from original path (blob URLs have no extension)
+        const extension = path.split(".").pop()?.toLowerCase();
 
         console.log("[URDF] Loading mesh:", meshUrl);
 
@@ -438,6 +630,8 @@ function URDFModel({ config }: URDFRendererProps) {
     config.url,
     config.opacity,
     config.color,
+    config.sourceType,
+    config.meshBlobUrls,
     invalidate,
   ]);
 
@@ -535,6 +729,79 @@ function URDFModel({ config }: URDFRendererProps) {
     robotLoaded,
     invalidate,
   ]);
+
+  // Apply manual joint values from slider panel
+  useEffect(() => {
+    if (!config.manualJointValues || !robotLoaded || !robotRef.current) return;
+
+    const robot = robotRef.current as THREE.Object3D & {
+      joints?: Record<
+        string,
+        THREE.Object3D & {
+          setJointValue?: (v: number) => void;
+        }
+      >;
+    };
+
+    if (!robot.joints) return;
+
+    for (const [jointName, position] of Object.entries(
+      config.manualJointValues
+    )) {
+      const joint = robot.joints[jointName];
+      if (joint && joint.setJointValue) {
+        joint.setJointValue(position);
+      }
+    }
+
+    invalidate();
+  }, [config.manualJointValues, robotLoaded, invalidate]);
+
+  // Show/hide frame axes on joints
+  useEffect(() => {
+    if (!robotLoaded || !robotRef.current) return;
+
+    if (!config.showFrameAxes) return;
+
+    const scale = config.frameAxesScale ?? 0.2;
+    const axesObjects: THREE.Object3D[] = [];
+
+    robotRef.current.traverse((child: THREE.Object3D) => {
+      const obj = child as THREE.Object3D & {
+        isURDFJoint?: boolean;
+        isURDFLink?: boolean;
+        jointType?: string;
+        axis?: THREE.Vector3;
+      };
+
+      if (obj.isURDFJoint || obj.isURDFLink) {
+        // Add XYZ arrows
+        const axes = createFrameAxesGroup(scale);
+        child.add(axes);
+        axesObjects.push(axes);
+
+        // Add rotation ring for revolute/continuous joints
+        if (
+          obj.isURDFJoint &&
+          (obj.jointType === "revolute" || obj.jointType === "continuous")
+        ) {
+          const ring = createRotationRing(
+            obj.axis || new THREE.Vector3(0, 0, 1),
+            scale
+          );
+          child.add(ring);
+          axesObjects.push(ring);
+        }
+      }
+    });
+
+    invalidate();
+
+    return () => {
+      disposeFrameAxes(axesObjects);
+      invalidate();
+    };
+  }, [config.showFrameAxes, config.frameAxesScale, robotLoaded, invalidate]);
 
   // Force frame updates
   useFrame(() => {});

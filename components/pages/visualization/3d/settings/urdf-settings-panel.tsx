@@ -1,3 +1,4 @@
+import { useCallback, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,7 +16,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { Box, Plus, Trash2 } from "lucide-react";
+import { Box, Plus, Trash2, Upload, FolderOpen, X, FileText } from "lucide-react";
 import { SettingsSection } from "@/components/pages/rosbag/settings/settings-section";
 import type {
   URDFLayerConfig,
@@ -39,10 +40,95 @@ export function URDFSettingsPanel({
   onRemoveLayer: (id: string) => void;
   onToggleEnabled: (id: string) => void;
 }) {
+  const handleUrdfFileChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>, layerId: string) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        onUpdateLayer(layerId, {
+          urdfFileContent: reader.result as string,
+          urdfFileName: file.name,
+        });
+      };
+      reader.readAsText(file);
+    },
+    [onUpdateLayer]
+  );
+
+  const handleMeshFilesChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>, layerId: string, layer: URDFLayerConfig) => {
+      const files = e.target.files;
+      if (!files || files.length === 0) return;
+
+      // Revoke previous blob URLs if any
+      if (layer.meshBlobUrls) {
+        Object.values(layer.meshBlobUrls).forEach((url) =>
+          URL.revokeObjectURL(url)
+        );
+      }
+
+      const meshExtensions = [".stl", ".dae", ".obj", ".STL", ".DAE", ".OBJ"];
+      const blobUrls: Record<string, string> = {};
+
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const ext = file.name.substring(file.name.lastIndexOf("."));
+        if (!meshExtensions.includes(ext)) continue;
+
+        const blobUrl = URL.createObjectURL(file);
+        // Use webkitRelativePath (folder upload) or just name (multi-file)
+        const relativePath = file.webkitRelativePath || file.name;
+        blobUrls[relativePath] = blobUrl;
+
+        // Also index by just filename for fallback matching
+        blobUrls[file.name] = blobUrl;
+      }
+
+      onUpdateLayer(layerId, { meshBlobUrls: blobUrls });
+    },
+    [onUpdateLayer]
+  );
+
+  const handleClearFiles = useCallback(
+    (layerId: string, layer: URDFLayerConfig) => {
+      if (layer.meshBlobUrls) {
+        // Deduplicate blob URLs before revoking (same URL may appear under multiple keys)
+        const uniqueUrls = new Set(Object.values(layer.meshBlobUrls));
+        uniqueUrls.forEach((url) => URL.revokeObjectURL(url));
+      }
+      onUpdateLayer(layerId, {
+        urdfFileContent: undefined,
+        urdfFileName: undefined,
+        meshBlobUrls: undefined,
+      });
+    },
+    [onUpdateLayer]
+  );
+
+  const handleRemoveLayer = useCallback(
+    (id: string) => {
+      const layer = layers.find((l) => l.id === id);
+      if (layer?.meshBlobUrls) {
+        const uniqueUrls = new Set(Object.values(layer.meshBlobUrls));
+        uniqueUrls.forEach((url) => URL.revokeObjectURL(url));
+      }
+      onRemoveLayer(id);
+    },
+    [layers, onRemoveLayer]
+  );
+
+  const meshFileCount = (layer: URDFLayerConfig) => {
+    if (!layer.meshBlobUrls) return 0;
+    // Count unique blob URLs (not keys, since we index by both path and filename)
+    return new Set(Object.values(layer.meshBlobUrls)).size;
+  };
+
   return (
     <SettingsSection
       title="URDF Layers"
-      description="Load robot models from URDF files. Supports HTTP URLs and local files via HTTP server."
+      description="Load robot models from URDF files. Supports HTTP URLs, ROS parameters, topics, and local file uploads."
     >
       <div className="p-4">
         <Button
@@ -90,6 +176,7 @@ export function URDFSettingsPanel({
                       </SelectItem>
                       <SelectItem value="parameter">ROS Parameter</SelectItem>
                       <SelectItem value="topic">ROS Topic</SelectItem>
+                      <SelectItem value="file">File Upload</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -142,22 +229,137 @@ export function URDFSettingsPanel({
                   </div>
                 )}
 
-                {/* Asset Base URL */}
-                <div className="space-y-2">
-                  <Label className="text-sm">Asset Base URL</Label>
-                  <Input
-                    type="text"
-                    placeholder="http://localhost:8080"
-                    value={layer.assetBaseUrl}
-                    onChange={(e) =>
-                      onUpdateLayer(layer.id, { assetBaseUrl: e.target.value })
-                    }
-                    className="h-8 text-sm"
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Base URL for resolving package:// paths
-                  </p>
-                </div>
+                {/* File Upload */}
+                {layer.sourceType === "file" && (
+                  <div className="space-y-4">
+                    {/* URDF File */}
+                    <div className="space-y-2">
+                      <Label className="text-sm">URDF File</Label>
+                      {layer.urdfFileName ? (
+                        <div className="flex items-center gap-2 rounded-md border border-border bg-muted/50 px-3 py-2">
+                          <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
+                          <span className="text-sm truncate flex-1">
+                            {layer.urdfFileName}
+                          </span>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 w-6 p-0"
+                            onClick={() =>
+                              onUpdateLayer(layer.id, {
+                                urdfFileContent: undefined,
+                                urdfFileName: undefined,
+                              })
+                            }
+                          >
+                            <X className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-border px-3 py-3 text-sm text-muted-foreground hover:border-primary/50 hover:bg-muted/50 transition-colors">
+                          <Upload className="h-4 w-4" />
+                          <span>Choose URDF file...</span>
+                          <input
+                            type="file"
+                            accept=".urdf,.xacro,.xml"
+                            className="hidden"
+                            onChange={(e) =>
+                              handleUrdfFileChange(e, layer.id)
+                            }
+                          />
+                        </label>
+                      )}
+                    </div>
+
+                    {/* Mesh Files */}
+                    <div className="space-y-2">
+                      <Label className="text-sm">
+                        Mesh Files (Optional)
+                      </Label>
+                      <p className="text-xs text-muted-foreground">
+                        Upload the folder containing STL/DAE mesh files
+                        referenced by the URDF.
+                      </p>
+                      {meshFileCount(layer) > 0 ? (
+                        <div className="flex items-center gap-2 rounded-md border border-border bg-muted/50 px-3 py-2">
+                          <FolderOpen className="h-4 w-4 text-muted-foreground shrink-0" />
+                          <span className="text-sm flex-1">
+                            {meshFileCount(layer)} mesh file
+                            {meshFileCount(layer) !== 1 ? "s" : ""} loaded
+                          </span>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 w-6 p-0"
+                            onClick={() => {
+                              if (layer.meshBlobUrls) {
+                                const uniqueUrls = new Set(
+                                  Object.values(layer.meshBlobUrls)
+                                );
+                                uniqueUrls.forEach((url) =>
+                                  URL.revokeObjectURL(url)
+                                );
+                              }
+                              onUpdateLayer(layer.id, {
+                                meshBlobUrls: undefined,
+                              });
+                            }}
+                          >
+                            <X className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-border px-3 py-3 text-sm text-muted-foreground hover:border-primary/50 hover:bg-muted/50 transition-colors">
+                          <FolderOpen className="h-4 w-4" />
+                          <span>Choose mesh folder...</span>
+                          <input
+                            type="file"
+                            className="hidden"
+                            multiple
+                            onChange={(e) =>
+                              handleMeshFilesChange(e, layer.id, layer)
+                            }
+                            {...({ webkitdirectory: "", directory: "" } as any)}
+                          />
+                        </label>
+                      )}
+                    </div>
+
+                    {/* Clear All */}
+                    {(layer.urdfFileName || meshFileCount(layer) > 0) && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleClearFiles(layer.id, layer)}
+                        className="w-full"
+                      >
+                        <X className="h-4 w-4 mr-2" />
+                        Clear All Files
+                      </Button>
+                    )}
+                  </div>
+                )}
+
+                {/* Asset Base URL - hide for file uploads */}
+                {layer.sourceType !== "file" && (
+                  <div className="space-y-2">
+                    <Label className="text-sm">Asset Base URL</Label>
+                    <Input
+                      type="text"
+                      placeholder="http://localhost:8080"
+                      value={layer.assetBaseUrl}
+                      onChange={(e) =>
+                        onUpdateLayer(layer.id, {
+                          assetBaseUrl: e.target.value,
+                        })
+                      }
+                      className="h-8 text-sm"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Base URL for resolving package:// paths
+                    </p>
+                  </div>
+                )}
 
                 {/* Geometry Type */}
                 <div className="space-y-2">
@@ -220,11 +422,43 @@ export function URDFSettingsPanel({
                   </p>
                 </div>
 
+                {/* Frame Axes */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-sm">Show Frame Axes</Label>
+                    <Switch
+                      checked={layer.showFrameAxes}
+                      onCheckedChange={(checked) =>
+                        onUpdateLayer(layer.id, { showFrameAxes: checked })
+                      }
+                    />
+                  </div>
+                  {layer.showFrameAxes && (
+                    <div className="space-y-2">
+                      <Label className="text-sm">Axes Scale</Label>
+                      <Input
+                        type="number"
+                        min={0.01}
+                        max={2}
+                        step={0.05}
+                        value={layer.frameAxesScale}
+                        onChange={(e) =>
+                          onUpdateLayer(layer.id, {
+                            frameAxesScale:
+                              parseFloat(e.target.value) || 0.2,
+                          })
+                        }
+                        className="h-8 text-sm"
+                      />
+                    </div>
+                  )}
+                </div>
+
                 {/* Delete Button */}
                 <Button
                   variant="destructive"
                   size="sm"
-                  onClick={() => onRemoveLayer(layer.id)}
+                  onClick={() => handleRemoveLayer(layer.id)}
                   className="w-full"
                 >
                   <Trash2 className="h-4 w-4 mr-2" />
