@@ -19,7 +19,7 @@ export const EditableProjectName = ({
   const [isEditing, setIsEditing] = useState(false);
   const [editedName, setEditedName] = useState(name);
   const inputRef = useRef<HTMLInputElement>(null);
-  const renameProject = useRenameProject(projectId);
+  const renameProject = useRenameProject();
 
   // Update local state when name prop changes
   useEffect(() => {
